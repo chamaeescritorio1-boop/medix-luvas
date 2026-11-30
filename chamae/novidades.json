@@ -1,6 +1,7 @@
 {
  "_como_usar": "Mais nova primeiro. id = AAAAMMDD + nn (maior = mais novo). tipo: novo | correcao. gestor:true = só gestor vê. Toda mudança publicada no Sistema ganha uma linha aqui.",
  "itens": [
+  {"id": "2026113002", "data": "2026-11-30", "tipo": "correcao", "titulo": "Tarefas do mesmo cliente: Abrir voltou a abrir o orçamento", "texto": "Na janela com várias tarefas do mesmo cliente, Abrir, Fechou, Perdeu e marcar a tarefa abriam o ⚽ Pedir retorno por engano. Agora cada botão faz o que diz.", "onde": "Tarefas › tarefas do mesmo cliente"},
   {"id": "2026113005", "data": "2026-11-30", "tipo": "correcao", "titulo": "✏️ Abrir para editar grava no mesmo orçamento", "texto": "Ao abrir um orçamento para editar e salvar, as mudanças ficam no mesmo orçamento. Antes, o MTO separado de um MTS gravava por cima do MTS.", "onde": "Pedidos › Orçamentos"},
   {"id": "2026113004", "data": "2026-11-30", "tipo": "correcao", "titulo": "📥 O.C com o número na descrição (Equivest)", "texto": "Na importação da O.C Marluvas, linhas como \"BOTINA 10VB48-A ELAST ACO 36\" agora entram com a numeração (36) e os números do mesmo modelo viram um item só com a grade preenchida."},
   {"id": "2026113003", "data": "2026-11-30", "tipo": "correcao", "titulo": "📥 Importar O.C Marluvas com a numeração (700454-38)", "texto": "Na importação da O.C (PDF, Excel ou texto) da Marluvas, códigos com o número no final (700454-38, 700471-35/36) agora são reconhecidos pelo código raiz, e os números do mesmo produto viram um item só com a grade preenchida (38: 10 · 39: 10…)."},

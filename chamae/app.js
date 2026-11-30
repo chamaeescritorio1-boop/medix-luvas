@@ -257,6 +257,11 @@ const frtLinha=fe=>!fe?'':fe.v!=null?`FRETE ESTIMADO ${fe.nm.toUpperCase()}: ${b
 const EXTERNAL={marluvas:'/conversor-ca/teste/',medix:'/medix-luvas/teste/'};
 /* Chama Solar: cartão em Fábricas só para quem tem acesso ao módulo solar (tabela sol_usuarios) */
 const SOLAR_URL='../solar-teste/'; let SOLAR_ON=null;
+/* 30/11/2026: o Chama Solar abre numa aba própria ("chamasolar") e o Chamae continua aberto nesta (nome "chamae", para o solar voltar a ela).
+   Clicar de novo no cartão só traz a aba do solar para frente, sem recarregar. */
+try{if(!window.name) window.name='chamae'}catch(e){}
+function abrirSolar(){let w=null; try{w=window.open('','chamasolar')}catch(e){} if(!w){location.href=SOLAR_URL; return} /* bloqueador de janelas: abre aqui mesmo */
+  try{if(w.location.href==='about:blank') w.location.href=SOLAR_URL}catch(e){w.location.href=SOLAR_URL} try{w.focus()}catch(e){}}
 async function preencherSolar(){if(SOLAR_ON===null){try{SOLAR_ON=!!(await api('rpc/eh_solar',{method:'POST',body:'{}'}))}catch(e){SOLAR_ON=false}} const el=document.getElementById('solarSlot'); if(!SOLAR_ON||!el) return;
   el.outerHTML=`<button class="rep" data-solar style="--c:#ff6700"><span class="row" style="gap:8px;flex-wrap:nowrap"><img src="${SOLAR_URL}marca/logo-cor.webp" alt="" width="30" height="30" style="width:30px;height:30px;border-radius:50%;object-fit:contain;background:#fff;padding:3px"><b>Chama Solar</b></span><small>Orçamento solar · Proposta Viva</small><span id="solarSino" hidden style="position:absolute;top:8px;right:10px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#ff3b30;color:#fff;font:700 12px/22px system-ui;text-align:center;box-shadow:0 0 0 3px #ff3b3033">🔔</span></button>`;
   /* sino: lembretes de hoje, cliente que abriu/aceitou proposta (24 h) e lead novo do site (48 h) */
@@ -363,7 +368,7 @@ async function home(){const m=$('#main'); m.innerHTML='<p class="hint">Carregand
    <div class="ini-av" id="iniAv"><div id="cexcHome"></div><div id="limHome"></div><div class="card grid" id="soSg" hidden style="border-left:5px solid #16a34a"></div><div id="dupHome"></div><div id="rebHome"></div><div id="robHome"></div></div>
    <div id="agHoje"></div>
    <p class="hint ini-rel">📊 Minha semana${ehGestor()?', resumo da equipe':''} e painéis ficam em <a href="#" data-go2="rel" data-relr="semana">Relatórios ›</a></p>`;
-  m.onclick=e=>{if(e.target.closest('[data-solar]')){location.href=SOLAR_URL; return} const b=e.target.closest('[data-rep]'); if(b){const id=b.dataset.rep; if(EXTERNAL[id]&&!CONV_PASTA) abrirApp(id); else go('rep',{rep:id}); return}
+  m.onclick=e=>{if(e.target.closest('[data-solar]')){abrirSolar(); return} const b=e.target.closest('[data-rep]'); if(b){const id=b.dataset.rep; if(EXTERNAL[id]&&!CONV_PASTA) abrirApp(id); else go('rep',{rep:id}); return}
     if(e.target.closest('[data-kop]')){const a=$('#agHoje'); if(a) a.scrollIntoView({behavior:'smooth',block:'start'}); return}
     const a=e.target.closest('[data-go2]'); if(a){e.preventDefault(); if(a.dataset.relr){const s=L('relS')||{r:'painel',anos:2,rep:''}; s.r=a.dataset.relr; LS('relS',s)} go(a.dataset.go2,a.dataset.orcnovo!=null?{ot:'novo'}:a.dataset.cm?{cm:a.dataset.cm}:undefined)}};
   contaTarefas().then(()=>{const t=$('#tnHome'), k=$('#kTar'); if(k) k.textContent=t&&!t.hidden?t.textContent:'0'}); preencherSolar(); soAvisoSigma($('#soSg')); rebAviso($('#rebHome')); robAviso(); if(ehGestor()) limAviso(); if(ehGestor()) dupAviso(); if(ehGestor()) cexcLista(true).then(()=>{const n=cexcPend().length, el=$('#cexcHome'); if(n&&el&&el.isConnected){el.innerHTML=`<button class="card" id="cexcGo" style="display:block;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer;border-left:5px solid var(--bad)">🗑 <b>${n} pedido${n>1?'s':''} de exclusão de cliente</b> <span class="hint">· veja o motivo e decida se exclui ›</span></button>`; $('#cexcGo').onclick=e=>{e.stopPropagation(); cexcPainel()}}}); agHoje($('#agHoje')); iniMeta()}

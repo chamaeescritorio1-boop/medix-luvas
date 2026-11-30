@@ -283,3 +283,15 @@
 /* orçamento com muitos itens (Incluir todos sem limite, 25/11): o navegador só desenha os itens que estão na tela */
 #opane [data-oit]{content-visibility:auto;contain-intrinsic-size:auto 260px}
 #opane .opas-it{content-visibility:auto;contain-intrinsic-size:auto 64px}
+/* desconto geral do orçamento (30/11) */
+.dgg-box{display:grid;gap:6px;padding:10px 12px;border:2px dashed #2fb46e88;border-radius:12px;background:#4fd18b14;margin:4px 0 8px}
+.opas-sum>.dgg-box{grid-template-columns:1fr;margin:0;border-radius:0;border-width:2px 0 0;border-style:solid;border-color:var(--line)}
+.dgg-l{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;cursor:pointer}
+.dgg-l>span:first-child{display:grid;gap:2px;min-width:0;flex:1 1 200px;color:var(--ink,inherit)!important;font-size:15px}
+.dgg-l small{font-size:12.5px}
+.dgg-in{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+.dgg-in input{width:84px;padding:8px 10px;text-align:right;font-size:18px;font-weight:800;border:2px solid #2fb46e;border-radius:10px}
+.dgg-in b{font-size:18px;color:#2fb46e}
+.dgg-ec{justify-content:space-between;color:#2fb46e;font-size:14px;gap:8px;flex-wrap:wrap}
+.opas-sum .dgg-ec span{color:#2fb46e}
+.dgg-tag{background:#4fd18b22!important;color:#2fb46e!important;font-weight:700}

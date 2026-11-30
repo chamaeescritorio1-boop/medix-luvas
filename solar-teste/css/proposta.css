@@ -322,3 +322,26 @@ html.com-3d-cheio .zap-fixo, html.com-3d-cheio #zap-fixo { display: none !import
 .uc.total .uc-vals span:last-child b { color: var(--bom); }
 .uc small { color: var(--tinta-2); font-size: .78rem; }
 @media (min-width: 720px) { .uc-lista { grid-template-columns: repeat(2, minmax(0, 1fr)); } .uc.total { grid-column: 1 / -1; } }
+
+/* aparelhos que o cliente vai instalar: por que a usina tem esse tamanho */
+.fu-barra { display: flex; gap: 3px; height: 46px; margin: 16px 0 8px; border-radius: 12px; overflow: hidden; }
+.fu-barra i { display: flex; align-items: center; justify-content: center; min-width: 0; font-style: normal; font: 700 .85rem var(--f-num); white-space: nowrap; overflow: hidden; }
+.fu-barra .hoje { background: color-mix(in srgb, var(--ruim) 18%, #fff); color: var(--ruim); }
+.fu-barra .novo { background: color-mix(in srgb, #f5a623 30%, #fff); color: #8a5300; }
+.fu-soma { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: .85rem; color: var(--tinta-2); }
+.fu-soma span { display: grid; }
+.fu-soma b { font: 800 1.15rem/1.2 var(--f-num); color: var(--tinta); }
+.fu-soma .fim b { color: var(--bom); }
+.fu-soma em { font-style: normal; font-weight: 800; font-size: 1.2rem; color: var(--tinta-2); }
+.fu-itens { display: grid; gap: 10px; margin: 16px 0 6px; }
+.fu-item { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; align-items: center; border: 1px solid var(--borda); border-radius: 16px; padding: 12px 14px; background: #fff; }
+.fu-emo { font-style: normal; font-size: 1.7rem; }
+.fu-txt { display: grid; } .fu-txt small, .fu-v small { color: var(--tinta-2); font-size: .8rem; }
+.fu-v { display: grid; text-align: right; } .fu-v b { font: 800 1.05rem var(--f-num); color: #8a5300; }
+.fu-gas { grid-column: 1 / -1; margin: 6px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--bom-fundo); color: var(--bom); font-size: .9rem; }
+.fu-contas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.fu-contas .caixa { padding: 12px 10px; }
+.fu-contas .caixa b { font-size: 1.25rem; }
+.caixa.futura { background: #fff; border: 2px dashed #f0b35c; color: #8a5300; }
+.fu-contas .caixa.solar { background: var(--bom-fundo); color: var(--bom); }
+@media (max-width: 520px) { .fu-contas { grid-template-columns: 1fr; } }

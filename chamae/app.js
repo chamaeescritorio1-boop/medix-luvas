@@ -5750,7 +5750,7 @@ async function abrirTarefaCliente(t0,T){{const v=$('#tarvolta'); if(v) v.remove(
       ${o?`<div class="hint">Orçamento${o.num?' nº '+esc(o.num):''} · <b style="color:var(--ink)">${brl(+o.total||0)}</b> · de ${esc(dbr(o.criado_em||o.atualizado_em))}${o.status&&o.status!=='aberto'?' · '+esc(stLbl(o.status)):''}</div>`:t.orcamento_id&&tcValTit(t)?`<div class="hint">Orçamento · ${esc(tcValTit(t))}</div>`:t.rep?`<div class="hint">${esc(tTit(t))}</div>`:''}
       ${grp&&t.cliente?`<div class="hint" style="font-size:12px">${esc(t.cliente)}</div>`:''}
       ${t.obs?`<div class="tcj-obs">${esc(String(t.obs).split('\n').slice(-2).join(' · '))}</div>`:''}
-      <div class="row" style="gap:6px;margin-top:4px">${t.orcamento_id?`<button class="chip" data-tco="${t.id}">📄 Abrir</button>${String(t.orcamento_id).startsWith('rp:')?'':`<button class="chip" data-tcj="${t.id}">⚽ Pedir retorno</button>`}${on?`<button class="chip${x==='fechou'?' on':''}" data-tcx="fechou" data-id="${t.id}">✅ Fechou</button><button class="chip${x==='perdeu'?' on':''}" data-tcx="perdeu" data-id="${t.id}">❌ Perdeu</button>`:''}`:''}</div></div></div>`};
+      <div class="row" style="gap:6px;margin-top:4px">${t.orcamento_id?`<button class="chip" data-tco="${t.id}">📄 Abrir</button>${String(t.orcamento_id).startsWith('rp:')?'':`<button class="chip" data-tcpr="${t.id}">⚽ Pedir retorno</button>`}${on?`<button class="chip${x==='fechou'?' on':''}" data-tcx="fechou" data-id="${t.id}">✅ Fechou</button><button class="chip${x==='perdeu'?' on':''}" data-tcx="perdeu" data-id="${t.id}">❌ Perdeu</button>`:''}`:''}</div></div></div>`};
   const nM=()=>marc.size;
   const eaTxt=()=>{const dl=ea.dh?(ea.dd?ea.dd.split('-').reverse().join('/')+(ea.hh?' '+ea.hh:''):'…'):maisDias(ea.d).split('-').reverse().join('/'); return ea.k==='ret'?`✓ Concluir ${nM()} e retornar ${dl}`:`✓ Concluir ${nM()} marcada${nM()>1?'s':''}`};
   const pinta=()=>{const res=(ov.querySelector('#tres')||{}).value||'';
@@ -5774,7 +5774,7 @@ async function abrirTarefaCliente(t0,T){{const v=$('#tarvolta'); if(v) v.remove(
   const patch=(id,b)=>api(`tarefas?id=eq.${id}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify(b)});
   ov.onclick=async e=>{const x=e.target; if(x.closest('[data-x]')||x===ov) return ov.remove(); let b;
     try{
-    if(b=x.closest('[data-tcj]')){const t=T.find(y=>String(y.id)===b.dataset.tcj); return pedirRetornoOrc({id:t.orcamento_id})}
+    if(b=x.closest('[data-tcpr]')){const t=T.find(y=>String(y.id)===b.dataset.tcpr); return pedirRetornoOrc({id:t.orcamento_id})}
     if(b=x.closest('[data-tco]')){const t=T.find(y=>String(y.id)===b.dataset.tco); return tarPorCima(ov,t0,()=>detOrc(t.orcamento_id))}
     if(b=x.closest('[data-tcx]')){const id=T.find(y=>String(y.id)===b.dataset.id).id; ov2[id]=ov2[id]===b.dataset.tcx?'':b.dataset.tcx; return pinta()}
     if(x.closest('[data-tf]')){ov.remove(); go('cli',{cnpj:t0.cnpj}); return tarVoltaPill(t0)}

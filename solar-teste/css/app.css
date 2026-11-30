@@ -288,8 +288,10 @@ body.com-barra { padding-bottom: 150px; }
 .av-itens { display: grid; gap: 6px; margin-top: 8px; }
 .av-item { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1.4fr) 64px 56px minmax(0, 1.2fr) 24px; gap: 6px; align-items: center; }
 .av-item.av-extra { grid-template-columns: minmax(0, 4fr) minmax(0, 1.2fr) 24px; }
+.av-item.fc-pg { grid-template-columns: minmax(0, 1.6fr) minmax(0, 2fr) minmax(0, 1fr) auto minmax(0, 1.2fr) 24px; }
+.av-item.fc-pg input[type=checkbox] { width: auto; }
 .av-item input, .av-item select { width: 100%; min-width: 0; padding: 8px; font-size: 14px; }
-@media (max-width: 900px) { .av-grade { grid-template-columns: 1fr; } .av-lado { position: static; } .av-item { grid-template-columns: 1fr 1fr 1fr; } .av-item input[data-k="desc"] { grid-column: 1 / -1; } }
+@media (max-width: 900px) { .av-grade { grid-template-columns: 1fr; } .av-lado { position: static; } .av-item { grid-template-columns: 1fr 1fr 1fr; } .av-item input[data-k="desc"] { grid-column: 1 / -1; } .av-item.fc-pg { grid-template-columns: 1fr 1fr; } }
 /* Jarvis */
 .jarvis-bt { position: fixed; right: 18px; bottom: 18px; z-index: 70; width: 58px; height: 58px; border-radius: 50%; border: 0; font-size: 26px; cursor: pointer; background: linear-gradient(135deg, #ff6a00, #ffb23d); box-shadow: 0 10px 30px #ff6a0066; }
 .jarvis-bt:hover { transform: scale(1.06); }

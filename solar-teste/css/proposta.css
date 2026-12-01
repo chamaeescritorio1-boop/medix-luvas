@@ -459,3 +459,17 @@ html.com-3d-cheio .zap-fixo, html.com-3d-cheio #zap-fixo { display: none !import
 
 .acoes-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .acoes-2 .btn-g { margin: 0; font-size: .85rem; padding-inline: 8px; }
+
+/* o que continua na conta com a usina */
+.hero-link { display: block; margin-top: 4px; font-size: .78rem; color: #ffd08a; text-decoration: underline; text-underline-offset: 2px; }
+.ec-lista { display: grid; gap: 8px; margin: 14px 0 6px; }
+.ec-linha { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; align-items: center; border: 1px solid var(--borda); border-radius: 14px; padding: 12px 14px; background: #fff; }
+.ec-ic { font-style: normal; font-size: 1.5rem; }
+.ec-txt { display: grid; } .ec-txt small { color: var(--tinta-2); font-size: .82rem; line-height: 1.35; }
+.ec-v { font: 800 1.05rem var(--f-num); white-space: nowrap; }
+.ec-tot { grid-template-columns: 1fr auto; background: var(--bom-fundo); border-color: transparent; color: var(--bom); }
+.ec-tot .ec-v { font-size: 1.25rem; color: var(--bom); }
+.ec-anos { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; margin: 10px 0 14px; }
+.ec-ano { display: grid; text-align: center; gap: 2px; border: 1px solid var(--borda); border-radius: 14px; padding: 10px 6px; background: #fff; }
+.ec-ano span { font-size: .8rem; color: var(--tinta-2); font-weight: 700; } .ec-ano b { font: 800 1.15rem var(--f-num); } .ec-ano small { font-size: .72rem; color: var(--tinta-2); }
+.ec-ano.agora { border-color: var(--bom); }

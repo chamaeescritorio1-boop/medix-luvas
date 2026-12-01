@@ -13,10 +13,14 @@ const G=k=>{try{return JSON.parse(localStorage.getItem('b2bt_'+k))}catch(e){retu
 function toast(t,ms){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),ms||3200)}
 
 /* ---------- login ---------- */
-let sess=G('sess');
+/* 01/12 (Victor): link fixo de teste para a equipe ver "como o cliente" — quem já está logado no Sistema (chamae_sess, mesma origem) entra direto */
+const RAWG=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}, RAWS=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let TEAM=false, sess=G('sess'); if(!sess){const t=RAWG('chamae_sess'); if(t&&t.rt){sess=t; TEAM=true}}
+(function(){const t=RAWG('chs_tema')||'auto'; const dark=t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches); document.documentElement.dataset.theme=dark?'dark':'light'; const mt=document.querySelector('meta[name=theme-color]'); if(mt) mt.content=dark?'#0f1322':'#ffffff'})();
 async function auth(path,body,method,tok){const r=await fetch(SB+'/auth/v1/'+path,{method:method||'POST',headers:{apikey:KEY,'Content-Type':'application/json',...(tok?{Authorization:'Bearer '+tok}:{})},body:JSON.stringify(body)}); const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error_description||j.msg||j.message||j.error||('HTTP '+r.status)); return j}
-const setSess=j=>{sess={at:j.access_token,rt:j.refresh_token,exp:Date.now()+((j.expires_in||3600)-60)*1000,uid:j.user&&j.user.id,email:j.user&&j.user.email}; S('sess',sess)};
-async function token(){if(!sess) return null; if(Date.now()<sess.exp) return sess.at; try{setSess(await auth('token?grant_type=refresh_token',{refresh_token:sess.rt})); return sess.at}catch(e){sess=null; S('sess',null); return null}}
+const setSess=j=>{sess={at:j.access_token,rt:j.refresh_token,exp:Date.now()+((j.expires_in||3600)-60)*1000,uid:(j.user&&j.user.id)||(sess&&sess.uid),email:(j.user&&j.user.email)||(sess&&sess.email)}; if(TEAM) RAWS('chamae_sess',sess); else S('sess',sess)};
+async function token(){if(!sess) return null; if(TEAM){const st=RAWG('chamae_sess'); if(st&&st.rt!==sess.rt&&(st.exp||0)>=(sess.exp||0)) sess=st} if(Date.now()<sess.exp) return sess.at; try{setSess(await auth('token?grant_type=refresh_token',{refresh_token:sess.rt})); return sess.at}catch(e){if(TEAM){const st=RAWG('chamae_sess'); if(st&&Date.now()<st.exp){sess=st; return sess.at}} sess=null; if(!TEAM) S('sess',null); TEAM=false; return null}}
+async function api(path){const t=await token(); if(!t) throw new Error('Entre novamente'); const r=await fetch(SB+'/rest/v1/'+path,{headers:{apikey:KEY,Authorization:'Bearer '+t}}); if(!r.ok) throw new Error('HTTP '+r.status); return r.json()}
 async function rpc(fn,args){const t=await token(); if(!t){lock(); throw new Error('Entre novamente')} const r=await fetch(SB+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify(args||{})}); const tx=await r.text();
   if(!r.ok){let m=tx; try{m=JSON.parse(tx).message||tx}catch(e){} if(/sem_acesso/.test(m)) throw new Error('Seu acesso não está liberado para esta empresa.'); if(/Could not find the function|PGRST202/.test(m)) throw new Error('O portal novo ainda está sendo ativado. Tente de novo mais tarde.'); throw new Error(m.slice(0,200)||('HTTP '+r.status))}
   return tx?JSON.parse(tx):null}
@@ -32,13 +36,13 @@ function formLogin(modo,msg){const f=$('#lform'); const em=G('email')||'';
   $('#lf').onsubmit=async e=>{e.preventDefault(); const m=$('#lmsg'); const E=$('#le'), P=$('#ls'), P2=$('#ls2'); const em2=E?E.value.trim().toLowerCase():''; if(E) S('email',em2);
     if(P2&&P.value!==P2.value) return m.textContent='As duas senhas não são iguais.'; if((modo==='novo'||modo==='nova')&&!senhaOk(P.value)) return m.textContent='A senha precisa ter pelo menos 8 caracteres, com letras e números.';
     m.textContent='Aguarde…'; try{
-      if(modo==='entrar'){setSess(await auth('token?grant_type=password',{email:em2,password:P.value})); return inicio()}
+      if(modo==='entrar'){TEAM=false; setSess(await auth('token?grant_type=password',{email:em2,password:P.value})); return inicio()}
       if(modo==='novo'){const j=await auth('signup',{email:em2,password:P.value}); if(j.access_token){setSess(j); return inicio()} return formLogin('entrar','Conta criada. Se chegar um e-mail de confirmação, abra o link e depois entre aqui.')}
       if(modo==='esqueci'){await auth('recover',{email:em2,redirect_to:location.origin+location.pathname}); return formLogin('entrar','Se este e-mail estiver liberado, você vai receber o link em alguns minutos (olhe também o spam).')}
       if(modo==='nova'){const j=await auth('user',{password:P.value},'PUT',sess&&sess.at); if(j&&j.email) sess.email=j.email; S('sess',sess); toast('Senha nova salva.'); return inicio()}
     }catch(err){m.textContent=ERRS(err.message)}}}
 /* link do e-mail "esqueci minha senha" volta com #access_token=…&type=recovery */
-(function(){const h=new URLSearchParams(location.hash.slice(1)); if(h.get('access_token')){setSess({access_token:h.get('access_token'),refresh_token:h.get('refresh_token'),expires_in:+h.get('expires_in')||3600,user:{}}); history.replaceState(null,'',location.pathname+location.search); if(h.get('type')==='recovery') sess.recovery=true}})();
+(function(){const h=new URLSearchParams(location.hash.slice(1)); if(h.get('access_token')){TEAM=false; setSess({access_token:h.get('access_token'),refresh_token:h.get('refresh_token'),expires_in:+h.get('expires_in')||3600,user:{}}); history.replaceState(null,'',location.pathname+location.search); if(h.get('type')==='recovery') sess.recovery=true}})();
 
 /* ---------- dados ---------- */
 let ME=null, EQ=false, REPS=[], CAT={}, ULT=null, ITS=null, ROUTE='novo', CTX={};
@@ -66,14 +70,23 @@ async function inicio(){$('#lock').hidden=false; $('#lform').innerHTML='<p>Carre
   $('#lock').hidden=true; $('#hd').hidden=false; $('#bnav').hidden=false;
   $('#who').textContent=(ME.fantasia||ME.razao||'')+(ME.vendedor?' · vendedor '+ME.vendedor:'');
   const pv=$('#prev'); pv.hidden=!EQ; if(EQ) pv.innerHTML=`👀 Você está vendo o portal <b>como o cliente ${esc(ME.fantasia||ME.razao)}</b>. O envio de pedido fica desligado. <a href="#" id="trocaPrev">Trocar cliente</a>`;
-  if(EQ) $('#trocaPrev').onclick=e=>{e.preventDefault(); S('prevcnpj',null); history.replaceState(null,'',location.pathname); formPrev()};
+  if(EQ) $('#trocaPrev').onclick=e=>{e.preventDefault(); sair()}; $('#hsair').textContent=EQ?'Trocar cliente':'Sair';
   if(!EQ&&ME.todos.length>1){const w=$('#who'); w.innerHTML=`<select id="trocaCli" style="padding:2px 6px;font-size:13px;width:auto">${ME.todos.map(a=>`<option value="${a.cnpj}"${a.cnpj===ME.cnpj?' selected':''}>${esc(a.fantasia||a.razao||a.cnpj)}</option>`).join('')}</select>`; $('#trocaCli').onchange=e=>{S('cnpj',e.target.value); CAT={}; ULT=ITS=null; inicio()}}
   badges(); go(qs.get('t')||'novo')}
-function formPrev(msg){$('#lock').hidden=false; $('#hd').hidden=true; $('#bnav').hidden=true; const f=$('#lform');
-  f.innerHTML=`<p>Equipe Chamae: digite o CNPJ do cliente para ver o portal como ele vê.</p><form id="pf"><input id="pc" inputmode="numeric" placeholder="CNPJ (só números)" required><button class="btn g big">Ver como o cliente</button></form><div class="msg">${esc(msg||'')}</div><button class="lk" id="psair">Sair</button>`;
-  $('#pf').onsubmit=e=>{e.preventDefault(); S('prevcnpj',$('#pc').value.replace(/\D/g,'')); inicio()}; $('#psair').onclick=sair}
-function sair(){sess=null; S('sess',null); ME=null; CAT={}; ULT=ITS=null; lock()}
-$('#hsair').onclick=()=>{if(confirm('Sair do portal?')) sair()};
+function formPrev(msg){$('#lock').hidden=false; $('#hd').hidden=true; $('#bnav').hidden=true; $('#prev').hidden=true; const f=$('#lform');
+  f.innerHTML=`<p><b>Modo de teste da equipe</b><br>Escolha um cliente para ver o portal exatamente como ele vê. O envio de pedido fica desligado.</p>
+   <input id="pc" type="search" placeholder="Buscar cliente por nome, fantasia ou CNPJ" autocomplete="off"><div class="msg">${esc(msg||'')}</div><div id="plst" class="plst"><p>Carregando…</p></div><button class="lk" id="psair">Sair</button>`;
+  $('#psair').onclick=sair; const L=$('#plst');
+  const lista=(T,R)=>{L.innerHTML=(T?`<small>${esc(T)}</small>`:'')+(R.map(c=>`<button class="pcli" data-cn="${esc(c.cnpj)}"><b>${esc(c.fantasia||c.razao||c.cnpj)}</b><span>${esc(c.razao||'')}${c.cidade?' · '+esc(c.cidade)+(c.uf?'/'+esc(c.uf):''):''}${c.x?' · '+esc(c.x):''}</span></button>`).join('')||'<p>Nenhum cliente encontrado.</p>')};
+  L.onclick=e=>{const b=e.target.closest('[data-cn]'); if(b){S('prevcnpj',b.dataset.cn); CAT={}; ULT=ITS=null; inicio()}};
+  (async()=>{try{const [A,P]=await Promise.all([api('b2b_acessos?select=cnpj,ultimo_acesso&ativo=eq.true').catch(()=>[]),api('pedidos?select=cnpj,data&order=data.desc.nullslast&limit=400').catch(()=>[])]);
+    const ord=[...new Set([...A.map(a=>a.cnpj),...P.map(p=>p.cnpj)])].filter(Boolean).slice(0,15); if(!ord.length) return lista('',[]);
+    const C=await api(`clientes?select=cnpj,razao,fantasia,cidade,uf&cnpj=in.(${ord.join(',')})`); const lib=new Set(A.map(a=>a.cnpj));
+    lista('Com acesso liberado e quem comprou por último',ord.map(cn=>{const c=C.find(x=>x.cnpj===cn)||{cnpj:cn}; return {...c,x:lib.has(cn)?'acesso liberado':''}}))}catch(e){lista('',[])}})();
+  let tm; $('#pc').oninput=e=>{clearTimeout(tm); const q=e.target.value.trim(); tm=setTimeout(async()=>{if(q.length<2) return; const d=q.replace(/\D/g,''); const w=q.replace(/[*,()]/g,' ').trim();
+    try{const R=await api(`clientes?select=cnpj,razao,fantasia,cidade,uf&or=(${d.length>=4?'cnpj.like.*'+d+'*,':''}razao.ilike.*${encodeURIComponent(w)}*,fantasia.ilike.*${encodeURIComponent(w)}*)&limit=20`); lista(R.length+' encontrados',R)}catch(err){lista('',[])}},250)}}
+function sair(){if(TEAM&&EQ){S('prevcnpj',null); ME=null; CAT={}; ULT=ITS=null; history.replaceState(null,'',location.pathname); return formPrev()} sess=null; S('sess',null); TEAM=false; ME=null; CAT={}; ULT=ITS=null; lock()}
+$('#hsair').onclick=()=>{if(EQ) return sair(); if(confirm('Sair do portal?')) sair()};
 
 /* ---------- navegação ---------- */
 function go(r,c){ROUTE=r; CTX=c||{}; document.querySelectorAll('[data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===r)); scrollTo(0,0); const m=$('#main'); m.onclick=m.onchange=m.oninput=null; ({novo,cat:catV,cart:cartV,peds:pedsV}[r]||novo)().catch(e=>{m.innerHTML=`<div class="card bad">Não consegui carregar: ${esc(e.message)}</div>`})}
@@ -84,12 +97,15 @@ function badges(){const c=cart(); let n=0, tot=0; Object.entries(c).forEach(([re
   $('#hcn').textContent=n?`${n} ${n>1?'itens':'item'}${tot?' · '+brl(tot):''}`:'Carrinho'; ['#tcn','#bcn'].forEach(s=>{const el=$(s); el.hidden=!n; el.textContent=n})}
 function addCart(rep,pid,q,set){const c=cart(); c[rep]=c[rep]||{}; const p=(CAT[rep]||[]).find(x=>x.id==pid); const mu=(p&&p.mult)||1; let v=set?q:(c[rep][pid]||0)+q; v=Math.max(0,Math.ceil((+v||0)/mu)*mu); if(v) c[rep][pid]=v; else delete c[rep][pid]; if(!Object.keys(c[rep]).length) delete c[rep]; setCart(c); return v}
 
+/* ---------- logo da representada (igual ao repIcon do Sistema) ---------- */
+function ricon(r,sz){sz=sz||28; r=typeof r==='string'?repOf(r):r; const ini=String(r.nome||r.id).split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
+  return r.logo?`<span class="ricon" style="width:${sz}px;height:${sz}px"><img src="${esc(r.logo)}" alt=""></span>`:`<span class="ricon" style="width:${sz}px;height:${sz}px;background:${esc(r.cor||'#2a3157')};font-size:${Math.round(sz*.4)}px">${esc(ini)}</span>`}
 /* ---------- cartão de produto ---------- */
 const ICO={marluvas:'🥾',medix:'🧤',sigma:'🔧',marcon:'🔩',camper:'🧥',zm:'💧'};
 const imgH=(p,cls)=>p.img?`<img src="${esc(p.img)}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'ph',textContent:'${ICO[p.rep]||'📦'}'}))">`:`<span class="ph">${ICO[p.rep]||'📦'}</span>`;
 function pcard(p,h){const d=disp(p), pz=pzSel(p.rep), pu=puDe(p.rep,p,pz), q=(cart()[p.rep]||{})[p.id]||'';
   const ult=h?(()=>{const dif=p.preco!=null&&h.ult_preco?p.preco-h.ult_preco:0; /* compara sem o encargo do prazo (o histórico do Reprio grava o preço sem encargo) */ return `<div class="ult">Última compra ${dbr(h.ult)} · ${h.ult_qtd} ${esc(p.un||'un')}${h.ult_preco?' · '+brl(h.ult_preco)+(Math.abs(dif)>=.01?` <span class="${dif>0?'up':'dn'}">${dif>0?'▲':'▼'}</span>`:''):''}</div>`})():'';
-  return `<div class="pc" data-pid="${p.id}" data-rep="${p.rep}"><div class="pimg">${imgH(p)}</div><div class="fb">${esc(repOf(p.rep).nome)} · ${esc(p.cod)}${p.ref&&p.ref!==p.cod?' · '+esc(p.ref):''}</div><div class="nm">${esc(String(p.descricao||'').slice(0,90))}</div>
+  return `<div class="pc" data-pid="${p.id}" data-rep="${p.rep}"><div class="pimg">${imgH(p)}</div><div class="fb">${ricon(p.rep,18)} ${esc(repOf(p.rep).nome)} · ${esc(p.cod)}${p.ref&&p.ref!==p.cod?' · '+esc(p.ref):''}</div><div class="nm">${esc(String(p.descricao||'').slice(0,90))}</div>
    <div>${p.ca?`<span class="tag">CA ${esc(p.ca)}</span>`:''}${d?`<span class="tag ${d[0]}">${esc(d[1])}</span>`:''}${p.emb?`<span class="tag">${esc(p.emb)}</span>`:''}${(p.mult||1)>1?`<span class="tag">múltiplo ${p.mult}</span>`:''}</div>
    <div class="pr">${pu!=null?brl(pu)+` <small>s/ IPI${+p.ipi?' · IPI '+String(+p.ipi).replace('.',',')+'%':''}</small>`:'<small>Preço sob consulta</small>'}</div>${ult}
    <div class="qty"><button data-m aria-label="Menos">−</button><input data-q type="number" inputmode="numeric" min="0" value="${q}" placeholder="${h&&h.ult_qtd?h.ult_qtd:0}" aria-label="Quantidade"><button data-p aria-label="Mais">+</button><button class="btn g" data-add>${q?'✓ No carrinho':'Adicionar'}</button></div></div>`}
@@ -113,10 +129,10 @@ async function novo(){const m=$('#main'); m.innerHTML='<div class="h2">Comprar d
   const fabs=[...new Set(HL.map(h=>h.p.rep))];
   const grid=()=>{const L=HL.filter(h=>!fr||h.p.rep===fr); const n=CTX.n||24; return `${L.slice(0,n).map(h=>pcard(h.p,h)).join('')}`+(L.length>n?`</div><div class="mais"><button class="btn l" data-mais>Mostrar mais (${L.length-n})</button>`:'')};
   m.innerHTML=`<div class="novo"><section><div class="h2">Seus últimos pedidos</div>
-    ${UL.map(u=>{const r=repOf(u.rep); return `<div class="fab" style="--c:${esc(r.cor||'#2a3157')}"><div class="r1"><b>${esc(r.nome)}</b><span class="v">${brl(u.valor)}</span></div><div class="hint">${dbr(u.data)}${u.num?' · Nº '+esc(u.num):''} · ${u.itens.length} ${u.itens.length>1?'itens':'item'}${u.oc?' · OC '+esc(u.oc):''}</div>
+    ${UL.map(u=>{const r=repOf(u.rep); return `<div class="fab" style="--c:${esc(r.cor||'#2a3157')}"><div class="r1"><b>${ricon(r,30)} ${esc(r.nome)}</b><span class="v">${brl(u.valor)}</span></div><div class="hint">${dbr(u.data)}${u.num?' · Nº '+esc(u.num):''} · ${u.itens.length} ${u.itens.length>1?'itens':'item'}${u.oc?' · OC '+esc(u.oc):''}</div>
       <div class="acts"><button class="btn g" data-rep1="${esc(u.id)}">🔁 Repetir este pedido</button><button class="btn l" data-ver="${esc(u.id)}">Ver itens</button></div><ul data-lst="${esc(u.id)}" hidden>${u.itens.map(i=>`<li><span>${esc(i.cod)} · ${esc(String(i.desc||'').slice(0,46))}</span><b>${+i.qtd}</b></li>`).join('')}</ul></div>`}).join('')||'<p class="hint">Nenhum pedido anterior encontrado.</p>'}
     ${repor.length?`<div class="repor"><b>⏰ Está na hora de repor</b><div class="hint" style="margin-bottom:4px">Itens que você costuma comprar e que já passaram do tempo de sempre.</div>${repor.map(h=>`<div class="it"><span><b>${esc(h.p.cod)}</b> ${esc(String(h.p.descricao||'').slice(0,40))}<br><span class="hint">a cada ~${h.ciclo} dias · última ${dbr(h.ult)}</span></span><button class="btn g" data-rp="${h.p.rep}|${h.p.id}|${h.ult_qtd}">+ ${h.ult_qtd}</button></div>`).join('')}</div>`:''}
-   </section><section><div class="h2">Meus itens de sempre</div>${fabs.length>1?`<div class="chips">${['',...fabs].map(f=>`<button class="chip${f===fr?' on':''}" data-fr="${f}">${f?esc(repOf(f).nome):'Todas'}</button>`).join('')}</div>`:''}<div class="pl" id="pl">${grid()}</div></section></div>`;
+   </section><section><div class="h2">Meus itens de sempre</div>${fabs.length>1?`<div class="chips">${['',...fabs].map(f=>`<button class="chip${f===fr?' on':''}" data-fr="${f}">${f?ricon(f,20)+' '+esc(repOf(f).nome):'Todas'}</button>`).join('')}</div>`:''}<div class="pl" id="pl">${grid()}</div></section></div>`;
   ligaCards(m);
   m.onclick=async e=>{const t=e.target;
     const v=t.closest('[data-ver]'); if(v){const l=m.querySelector(`[data-lst="${CSS.escape(v.dataset.ver)}"]`); l.hidden=!l.hidden; v.textContent=l.hidden?'Ver itens':'Esconder itens'; return}
@@ -130,10 +146,10 @@ async function novo(){const m=$('#main'); m.innerHTML='<div class="h2">Comprar d
 /* ---------- 📦 Catálogo ---------- */
 async function catV(){const m=$('#main'); if(!REPS.length){m.innerHTML='<div class="card vazio">Nenhuma fábrica liberada ainda. Fale com seu vendedor.</div>'; return}
   let rep=CTX.rep||G('catrep')||REPS[0].id; if(!REPS.some(r=>r.id===rep)) rep=REPS[0].id; let q=CTX.q||'', g='', n=48;
-  m.innerHTML=`<div class="h2">Catálogo</div><div class="chips">${REPS.map(r=>`<button class="chip${r.id===rep?' on':''}" data-cr="${r.id}">${esc(r.nome)}</button>`).join('')}</div><p class="hint">Carregando ${esc(repOf(rep).nome)}…</p>`;
+  m.innerHTML=`<div class="h2">Catálogo</div><div class="chips">${REPS.map(r=>`<button class="chip${r.id===rep?' on':''}" data-cr="${r.id}">${ricon(r,20)} ${esc(r.nome)}</button>`).join('')}</div><p class="hint">Carregando ${esc(repOf(rep).nome)}…</p>`;
   const C=await catalogo(rep); if(rep==='medix') await estoqueMedix(); if(!m.isConnected||ROUTE!=='cat') return; S('catrep',rep);
   const grupos=[...new Set(C.map(p=>p.grupo).filter(Boolean))].sort(); const r=repOf(rep);
-  m.innerHTML=`<div class="h2">Catálogo</div><div class="chips">${REPS.map(x=>`<button class="chip${x.id===rep?' on':''}" data-cr="${x.id}">${esc(x.nome)}</button>`).join('')}</div>
+  m.innerHTML=`<div class="h2">Catálogo</div><div class="chips">${REPS.map(x=>`<button class="chip${x.id===rep?' on':''}" data-cr="${x.id}">${ricon(x,20)} ${esc(x.nome)}</button>`).join('')}</div>
    ${r.tem_tabela?'':'<p class="card warn">A tabela de preços desta fábrica ainda não foi definida para você. Pode montar o pedido: o vendedor confirma os preços.</p>'}
    <input id="q" type="search" placeholder="Buscar em ${esc(r.nome)} por código, nome ou CA" value="${esc(q)}" style="margin-bottom:10px">
    ${grupos.length>1&&grupos.length<40?`<div class="chips">${['',...grupos].map(x=>`<button class="chip${x===g?' on':''}" data-g="${esc(x)}">${x?esc(x):'Todos'}</button>`).join('')}</div>`:''}
@@ -151,7 +167,7 @@ async function cartV(){const m=$('#main'); const c=cart(); const reps=Object.key
   if(!reps.length){m.innerHTML=`<div class="h2">Carrinho</div><div class="card vazio"><p>Seu carrinho está vazio.</p><div class="row" style="justify-content:center"><button class="btn g" data-go="novo">🔁 Comprar de novo</button><button class="btn l" data-go="cat">📦 Ver catálogo</button></div></div>`; m.onclick=e=>{const b=e.target.closest('[data-go]'); if(b) go(b.dataset.go)}; return}
   m.innerHTML='<div class="h2">Carrinho</div><p class="hint">Calculando…</p>'; await Promise.all(reps.map(catalogo)); if(!m.isConnected||ROUTE!=='cart') return; badges();
   const K=reps.map(rep=>({rep,r:repOf(rep),...contas(rep)})); const tot=K.reduce((s,k)=>s+k.total,0);
-  m.innerHTML=`<div class="h2">Carrinho</div><div class="cart"><section>${K.map(k=>`<div class="cbl" style="--c:${esc(k.r.cor||'#2a3157')}" data-blk="${k.rep}"><h3>${esc(k.r.nome)}</h3>
+  m.innerHTML=`<div class="h2">Carrinho</div><div class="cart"><section>${K.map(k=>`<div class="cbl" style="--c:${esc(k.r.cor||'#2a3157')}" data-blk="${k.rep}"><h3>${ricon(k.r,32)} ${esc(k.r.nome)}</h3>
      ${k.L.map(x=>`<div class="cl" data-pid="${x.p.id}"><div class="mi">${imgH(x.p)}</div><div style="min-width:0"><b style="font-size:14px">${esc(x.p.cod)}</b> <span class="hint">${esc(String(x.p.descricao||'').slice(0,60))}</span>
        <div class="row" style="margin-top:4px"><div class="qty"><button data-cm aria-label="Menos">−</button><input data-cq type="number" inputmode="numeric" value="${x.q}" aria-label="Quantidade"><button data-cp aria-label="Mais">+</button></div><span class="hint">× ${x.pu!=null?brl(x.pu):'sob consulta'}</span><button class="x" data-cx>Remover</button></div></div><div class="tt">${x.pu!=null?brl(x.tot):'—'}</div></div>`).join('')}
      <label class="f" style="margin-top:10px">Prazo de pagamento<select data-pz="${k.rep}">${(k.r.prazos||[]).map(p=>`<option value="${esc(p.n)}"${k.pz&&k.pz.n===p.n?' selected':''}>${esc(p.n)}${p.enc?` · ${p.enc>0?'encargo':'desconto'} ${String(Math.abs(p.enc)).replace('.',',')}%`:''}</option>`).join('')||'<option value="">Combinar com o vendedor</option>'}</select></label>
@@ -161,7 +177,7 @@ async function cartV(){const m=$('#main'); const c=cart(); const reps=Object.key
      ${k.rep==='marluvas'?'<div class="hint" style="margin-top:6px">Marluvas: escreva a numeração (ex.: 38=4, 40=6) na observação ou combine com o vendedor.</div>':''}
      ${k.r.frete?`<div class="hint" style="margin-top:4px">${esc(k.r.frete)}</div>`:''}</div>`).join('')}</section>
    <aside class="side"><div class="card" style="display:grid;gap:10px"><b style="font-family:var(--display);font-size:20px;text-transform:uppercase">Finalizar</b>
-     ${K.map(k=>`<div class="tl"><span>${esc(k.r.nome)}</span><b>${brl(k.total)}</b></div>`).join('')}<div class="tl t"><span>Total</span><span>${brl(tot)}</span></div>
+     ${K.map(k=>`<div class="tl"><span>${ricon(k.r,20)} ${esc(k.r.nome)}</span><b>${brl(k.total)}</b></div>`).join('')}<div class="tl t"><span>Total</span><span>${brl(tot)}</span></div>
      <label class="f">Sua ordem de compra (opcional)<input id="oc" maxlength="60" value="${esc(G('oc_'+ME.cnpj)||'')}"></label>
      <label class="f">Observação (opcional)<textarea id="obs" rows="3" maxlength="1000">${esc(G('obs_'+ME.cnpj)||'')}</textarea></label>
      <button class="btn g big" id="env"${EQ?' disabled title="Visualização da equipe"':''}>Enviar pedido${K.length>1?'s ('+K.length+' fábricas)':''}</button>
@@ -190,7 +206,7 @@ async function enviar(K){if(EQ) return toast('Visualização da equipe: o envio 
 const STP={aguardando_aprovacao:['Recebido · em conferência','s1'],orcamento:['Em conferência','s1'],aprovado_transmissao:['Confirmado','s2'],aguardando_atg:['Confirmado · aguardando liberação','s2'],transmitido:['Enviado à fábrica','s3'],cancelado:['Cancelado','s4']};
 async function pedsV(){const m=$('#main'); m.innerHTML='<div class="h2">Meus pedidos</div><p class="hint">Carregando…</p>'; const P=await rpc('portal_pedidos',{p_cnpj:ME.cnpj}); if(!m.isConnected||ROUTE!=='peds') return;
   m.innerHTML=`<div class="h2">Meus pedidos</div><div class="cart"><section><div class="card" style="display:grid;gap:2px"><b style="margin-bottom:6px">Enviados pelo portal</b>
-    ${P.portal.map(o=>{const s=STP[o.status]||[o.status||'—','']; return `<div style="border-top:1px solid var(--surface2);padding:9px 0"><div class="row" style="justify-content:space-between"><b>${esc(repOf(o.rep).nome)} · ${dbr(o.criado_em)}</b><span class="st ${s[1]}">${esc(s[0])}</span></div><div class="row" style="justify-content:space-between"><span class="hint">${o.itens} ${o.itens>1?'itens':'item'}${o.prazo?' · '+esc(o.prazo):''}${o.oc?' · OC '+esc(o.oc):''}</span><b>${brl(o.total)}</b></div>
+    ${P.portal.map(o=>{const s=STP[o.status]||[o.status||'—','']; return `<div style="border-top:1px solid var(--surface2);padding:9px 0"><div class="row" style="justify-content:space-between"><b>${ricon(o.rep,22)} ${esc(repOf(o.rep).nome)} · ${dbr(o.criado_em)}</b><span class="st ${s[1]}">${esc(s[0])}</span></div><div class="row" style="justify-content:space-between"><span class="hint">${o.itens} ${o.itens>1?'itens':'item'}${o.prazo?' · '+esc(o.prazo):''}${o.oc?' · OC '+esc(o.oc):''}</span><b>${brl(o.total)}</b></div>
       <details><summary class="hint" style="cursor:pointer">Ver itens</summary>${(o.linhas||[]).map(l=>`<div class="tl"><span>${esc(l.cod)} · ${esc(String(l.desc||'').slice(0,50))} × ${+l.qt}</span><span>${brl((+l.qt||0)*(+l.pu||0))}</span></div>`).join('')}</details></div>`}).join('')||'<p class="hint">Nenhum pedido enviado pelo portal ainda.</p>'}</div></section>
    <aside><div class="card" style="display:grid;gap:2px"><b style="margin-bottom:6px">Histórico de compras</b>${P.historico.map(p=>`<div class="tl" style="border-top:1px solid var(--surface2);padding:7px 0"><span>${dbr(p.data)} · ${esc(p.representada)}${p.num?' · Nº '+esc(p.num):''}${p.oc?'<br><span class="hint">OC '+esc(p.oc)+'</span>':''}</span><b>${brl(p.valor)}</b></div>`).join('')||'<p class="hint">Nenhum.</p>'}</div></aside></div>`}
 

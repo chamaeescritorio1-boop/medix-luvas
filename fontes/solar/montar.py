@@ -18,6 +18,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 AQUI = os.path.dirname(os.path.abspath(__file__))
 PUBLICAS = ['proposta.html', 'cliente.html', 'proposta-servico.html']   # páginas do cliente: código compacto, sem custos
 CENTRAL = 'index.html'                                                 # central do vendedor: código embaralhado
+FINANCEIRO = 'financeiro.html'                                         # financeiro (Jane): código embaralhado, chave por sol_chave_fin
 SOLTAS = ['js/qrcode.js', 'js/pdf-drive.js']                                              # bibliotecas carregadas sob demanda
 
 
@@ -109,6 +110,11 @@ def montar(src, out):
             entrada = open(os.path.join(src, 'js/entrada.js'), encoding='utf-8').read().replace('__VERSAO__', v)
             open(os.path.join(out, 'js/entrada.js'), 'w', encoding='utf-8').write(compactar(entrada))
             html = trocar_scripts(html, '<script src="js/entrada.js?v=%s"></script>' % v)
+        elif f == FINANCEIRO:
+            open(os.path.join(out, 'financeiro.bin'), 'wb').write(embaralhar(gzip.compress(juntar(src, html).encode(), 9, mtime=0)))
+            entrada = open(os.path.join(src, 'js/entrada-fin.js'), encoding='utf-8').read().replace('__VERSAO__', v)
+            open(os.path.join(out, 'js/entrada-fin.js'), 'w', encoding='utf-8').write(compactar(entrada))
+            html = trocar_scripts(html, '<script src="js/entrada-fin.js?v=%s"></script>' % v)
         elif f in PUBLICAS:
             nome = 'js/' + f[:-5] + '.min.js'
             open(os.path.join(out, nome), 'w', encoding='utf-8').write(juntar(src, html))

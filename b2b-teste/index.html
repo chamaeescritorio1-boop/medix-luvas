@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Chamae · Pedidos Online</title>
+<meta name="theme-color" content="#1c2340">
+<meta name="robots" content="noindex">
+<link rel="icon" href="icon-192.png"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="portal.css?v=1">
+</head>
+<body>
+<header id="hd" hidden><div class="hrow">
+  <img src="logo.jpg" alt="Chamae" class="lg">
+  <div class="htit"><b>Pedidos online</b><span id="who"></span></div>
+  <form id="hbusca" class="hbusca" role="search"><input id="hq" type="search" placeholder="🔍 Buscar por código, nome ou CA" aria-label="Buscar produtos"></form>
+  <button class="hcart" id="hcart" type="button">🛒 <span id="hcn">0 itens</span></button>
+  <button class="hsair" id="hsair" type="button" title="Sair">Sair</button>
+</div>
+<nav class="tabs" id="tabs"><button data-go="novo" class="on">🔁 Comprar de novo</button><button data-go="cat">📦 Catálogo</button><button data-go="cart">🛒 Carrinho <span class="badge" id="tcn" hidden>0</span></button><button data-go="peds">📄 Meus pedidos</button></nav>
+</header>
+<div id="prev" class="prev" hidden></div>
+<main id="main"></main>
+<nav id="bnav" class="bnav" hidden><button data-go="novo" class="on"><i>🔁</i>Comprar de novo</button><button data-go="cat"><i>📦</i>Catálogo</button><button data-go="cart"><i>🛒</i>Carrinho <span class="badge" id="bcn" hidden>0</span></button><button data-go="peds"><i>📄</i>Pedidos</button></nav>
+<div id="lock" class="lock"><div class="lbox">
+  <img src="logo.jpg" alt="Chamae" class="llogo">
+  <div class="ltit">Pedidos online</div>
+  <div id="lform"></div>
+</div></div>
+<script src="portal.js?v=1"></script>
+</body>
+</html>

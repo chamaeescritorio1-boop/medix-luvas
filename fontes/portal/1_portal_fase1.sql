@@ -66,7 +66,7 @@ create or replace function public.portal_reps(p_cnpj text) returns jsonb languag
 declare c text := portal_ok(p_cnpj); r jsonb;
 begin
   select coalesce(jsonb_agg(x order by x->>'comprou' desc, (x->>'ordem')::int),'[]'::jsonb) into r from (
-    select jsonb_build_object('id',rp.id,'nome',rp.nome,'cor',rp.cor,'ordem',coalesce(rp.ordem,99),
+    select jsonb_build_object('id',rp.id,'nome',rp.nome,'cor',rp.cor,'logo',rp.regras->>'logo','ordem',coalesce(rp.ordem,99),
       'pedido_min',coalesce(rp.pedido_min,(rp.regras->>'pedido_min')::numeric),'frete',rp.regras->>'frete',
       'tem_tabela',portal_tabela(c,rp.id) is not null,
       'comprou',exists(select 1 from pedidos p where p.cnpj=c and portal_rep_id(p.representada)=rp.id and coalesce(p.status,'') not in ('rascunho','duplicado','cancelado','em_digitacao')),

@@ -5957,7 +5957,7 @@ const FIN_ON=()=>ehGestor()&&/\/chamae\//.test(location.pathname);
 /* Chamae | Chama Solar (pedido do Victor 01/12/2026): o mesmo financeiro, no mesmo lugar, para as duas empresas.
    Na Chama Solar as telas usam as tabelas sol_fin_* (mesmas colunas das fin_*; acesso: eh_sol_fin). */
 let FEMP=(()=>{try{return sessionStorage.getItem('fin_emp')||'chamae'}catch(e){return 'chamae'}})();
-const FT=()=>FEMP==='solar'?'sol_':'', FSOL=()=>FEMP==='solar';
+const FT=()=>FEMP==='solar'?'sol_':'', FSOL=()=>FEMP==='solar', FGRP=()=>FEMP==='grupo';
 const FILA_PULADAS=new Set(); const FST={ab:'painel',y:new Date().getFullYear(),mo:new Date().getMonth(),st:'',dre:'comp'}; let FIN=null;
 const dbr=d=>d?String(d).slice(0,10).split('-').reverse().join('/'):'';
 const FDRE_CH=[['receita','(+) Comissões de representação'],['outras_receitas','(+) Outras receitas'],['impostos','(−) Impostos sobre a receita'],['=liq','(=) Receita líquida'],['com_vend','(−) Comissão de vendedores'],['=mc','(=) Margem de contribuição'],['pessoal','(−) Folha e benefícios (salários, encargos, planos)'],['comercial','(−) Despesas comerciais'],['administrativa','(−) Despesas administrativas'],['=op','(=) Resultado operacional'],['financeiro','(±) Resultado financeiro'],['=res','(=) Resultado líquido'],['investimento','Investimentos (fora do resultado)'],['emprestimo','Pagamento de empréstimos (fora do resultado)'],['transferencia','Transferências entre contas (fora do resultado)'],['retirada','Retiradas dos sócios (fora do resultado)']];
@@ -5970,17 +5970,18 @@ const finStatus=l=>l.status==='aberto'&&l.vencimento<hoje()?'atrasado':l.status;
 const FTAG={previsto:'<span class="tag" style="background:#3b82f6;color:#fff">cliente pagou (previsto)</span>',inadimplente:'<span class="tag" style="background:var(--bad);color:#fff">cliente em atraso</span>',aberto:'<span class="tag">em aberto</span>',atrasado:'<span class="tag" style="background:var(--bad);color:#fff">atrasado</span>',pago:'<span class="tag" style="background:var(--ok);color:#06210f">baixado</span>',cancelado:'<span class="tag">cancelado</span>'};
 const mesSel=()=>`<select id="fmo">${MESES.map((n,i)=>`<option value="${i}"${i===FST.mo?' selected':''}>${n}</option>`).join('')}</select><select id="fy">${[0,1,2,3].map(k=>new Date().getFullYear()+1-k).map(y=>`<option${y===FST.y?' selected':''}>${y}</option>`).join('')}</select>`;
 async function finView(){const m=$('#main'); if(!FIN_ON()){m.innerHTML='<div class="sec">Financeiro</div><p class="hint">Somente gestores acessam o financeiro.</p>'; return}
-  const temSol=await finSolarOn(); if(FSOL()&&!temSol) FEMP='chamae'; if(!m.isConnected) return;
+  const temSol=await finSolarOn(); if((FSOL()||FGRP())&&!temSol) FEMP='chamae'; if(!m.isConnected) return;
   const sol=FSOL(); if(sol&&FST.ab==='nfe') FST.ab='painel';
   const abas=[['painel','Painel'],['R','A receber'],['P','A pagar'],...(sol?[]:[['nfe','Comissões / NF-e']]),['dre','DRE'],['rec','🧾 Recibos'],['aj','Configurar']];
   const empBt=(k,ic,n,cor)=>`<button data-femp="${k}" style="flex:1;min-width:150px;padding:10px 14px;border-radius:12px;font-weight:800;font-size:15px;cursor:pointer;border:2px solid ${cor};${FEMP===k?`background:${cor};color:#fff;box-shadow:0 4px 14px -6px ${cor}`:`background:transparent;color:${cor};opacity:.75`}">${ic} ${n}</button>`;
   m.innerHTML=`<div class="row" style="justify-content:space-between"><div class="sec" style="margin:0">💰 Financeiro${sol?' · <span style="color:#ff6700">Chama Solar</span>':''}</div><div class="row">${FST.ab==='aj'||FST.ab==='rec'||((FST.ab==='R'||FST.ab==='P')&&!['mes','ano'].includes(FFIL.per))?'':mesSel()}</div></div>
-   ${temSol?`<div class="row" style="gap:8px;margin:10px 0 4px;flex-wrap:wrap">${empBt('chamae','🏢','CHAMAE','#3b5bdb')}${empBt('solar','☀️','CHAMA SOLAR','#ff6700')}</div>
-   <div style="margin:6px 0 2px;padding:7px 12px;border-radius:10px;font-size:13px;background:${sol?'#ff6700':'#3b5bdb'};color:#fff">Você está lançando na <b>${sol?'CHAMA SOLAR':'CHAMAE'}</b>. Para lançar na outra empresa, toque no botão dela acima.</div>`:''}
-   <div class="row" style="margin:10px 0">${abas.map(([k,l])=>`<button class="chip${FST.ab===k?' on':''}" data-fab="${k}">${l}</button>`).join('')}</div><div id="fb"><p class="hint">Carregando…</p></div>`;
+   ${temSol?`<div class="row" style="gap:8px;margin:10px 0 4px;flex-wrap:wrap">${empBt('chamae','🏢','CHAMAE','#3b5bdb')}${empBt('solar','☀️','CHAMA SOLAR','#ff6700')}${empBt('grupo','📊','AS DUAS JUNTAS','#2b8a3e')}</div>
+   <div style="margin:6px 0 2px;padding:7px 12px;border-radius:10px;font-size:13px;background:${FGRP()?'#2b8a3e':sol?'#ff6700':'#3b5bdb'};color:#fff">${FGRP()?'Visão das <b>duas empresas juntas</b>, só para ver. Para lançar, escolha CHAMAE ou CHAMA SOLAR.':`Você está lançando na <b>${sol?'CHAMA SOLAR':'CHAMAE'}</b>. Para lançar na outra empresa, toque no botão dela acima.`}</div>`:''}
+   <div class="row" style="margin:10px 0${FGRP()?';display:none':''}">${abas.map(([k,l])=>`<button class="chip${FST.ab===k?' on':''}" data-fab="${k}">${l}</button>`).join('')}</div><div id="fb"><p class="hint">Carregando…</p></div>`;
   m.onchange=e=>{if(e.target.id==='fmo'){FST.mo=+e.target.value; return finView()} if(e.target.id==='fy'){FST.y=+e.target.value; return finView()}};
   m.onclick=e=>{const em=e.target.closest('[data-femp]'); if(em){if(FEMP!==em.dataset.femp){FEMP=em.dataset.femp; try{sessionStorage.setItem('fin_emp',FEMP)}catch(_){} FIN=null; FFIL.cat=''; FFIL.rep=''; FFIL.conta=''; FST.st=''} return finView()}
     const a=e.target.closest('[data-fab]'); if(a){if(FST.ab!==a.dataset.fab) FFIL.cat=''; FST.ab=a.dataset.fab; FST.st=''; return finView()}};
+  if(FGRP()) return finGrupo($('#fb'));
   try{await finDados()}catch(err){$('#fb').innerHTML=`<p class="warn">Não consegui abrir o financeiro: ${esc(err.message)}</p>`; return}
   if(!m.isConnected) return; const box=$('#fb');
   return ({painel:finPainel,R:finLista,P:finLista,nfe:finNFe,dre:finDRE,rec:finRecibos,aj:finAjustes}[FST.ab]||finPainel)(box)}
@@ -6067,6 +6068,31 @@ async function finFluxo(el,saldo){if(!el) return; const h=hoje(), fim=maisDias(9
     <div class="kpi"><small>${minW.saldo<0?'⚠️ Fica negativo na semana de':'Menor saldo previsto'}</small><b class="${minW.saldo<0?'bad':''}" style="font-size:18px">${minW.saldo<0?dbr(minW.de).slice(0,5):brl(minW.saldo)}</b>${minW.saldo<0?`<span class="hint">${brl(minW.saldo)}</span>`:''}</div></div>
    <p class="hint" style="margin:6px 0 0">Conta o que está em aberto (atrasados entram na semana de hoje). As parcelas de comissão das NF-e ficam de fora: o dinheiro chega pela nota de serviço da fábrica. Transferências entre contas não contam.</p></div>`}
 const FIN_FORA_FLUXO=l=>finCat(l.categoria).dre==='transferencia';
+
+/* As duas empresas juntas (02/12/2026): só leitura. Entrou × saiu do ano por mês e DRE do ano com Chamae, Chama Solar e o total.
+   Parcelas de comissão das NF-e ficam fora (previsão); transferências entre contas e entre as empresas não contam no resultado. */
+async function finGrupo(box){const y=FST.y; box.innerHTML='<p class="hint">Carregando as duas empresas…</p>';
+  const sel=`select=tipo,categoria,valor,status,competencia,vencimento,nfe_id&status=neq.cancelado&competencia=gte.${y}-01-01&competencia=lte.${y}-12-31`;
+  let D; try{D=await Promise.all([apiAll('fin_lancamentos?'+sel),apiAll('sol_fin_lancamentos?'+sel),api('fin_categorias?select=id,dre'),api('sol_fin_categorias?select=id,dre')])}catch(e){box.innerHTML=`<p class="warn">Não consegui abrir: ${esc(e.message)}</p>`; return} if(!box.isConnected) return;
+  const [LC,LS,CC,CS]=D, dC=Object.fromEntries(CC.map(c=>[c.id,c.dre])), dS=Object.fromEntries(CS.map(c=>[c.id,c.dre]));
+  const soma=(L,dm)=>{const V={}; L.forEach(l=>{if(l.tipo==='R'&&l.nfe_id) return; const k=dm[l.categoria]||(l.tipo==='R'?'outras_receitas':'administrativa'), mo=+(l.competencia||l.vencimento).slice(5,7)-1; V[k]=V[k]||Array(12).fill(0); V[k][mo]+=(+l.valor||0)*(l.tipo==='R'?1:-1)}); return V};
+  const VC=soma(LC,dC), VS=soma(LS,dS), g=(V,k)=>V[k]||Array(12).fill(0), tot=a=>a.reduce((s,v)=>s+v,0);
+  const res=V=>{const ks=['receita','outras_receitas','impostos','com_vend','pessoal','comercial','administrativa','financeiro']; return Array.from({length:12},(_,i)=>ks.reduce((a,k)=>a+g(V,k)[i],0))};
+  const rC=res(VC), rS=res(VS), ent=V=>Array.from({length:12},(_,i)=>g(V,'receita')[i]+g(V,'outras_receitas')[i]);
+  const eC=ent(VC), eS=ent(VS); const mx=Math.max(1,...eC.map((v,i)=>v+eS[i]),...rC.map((v,i)=>Math.abs(v+rS[i])));
+  const Wd=620,H=160,bw=Wd/12, mes=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+  const svg=`<svg viewBox="0 0 ${Wd} ${H+30}" style="width:100%;height:auto;display:block">${eC.map((v,i)=>{const x=i*bw, hc=v/mx*H, hs=eS[i]/mx*H, r=rC[i]+rS[i];
+    return `<g><title>${mes[i]}: receita Chamae ${brl(v)} · Chama Solar ${brl(eS[i])} · resultado das duas ${brl(r)}</title><rect x="${x+bw*.25}" y="${H-hc-hs}" width="${bw*.5}" height="${hs}" fill="#ff6700" rx="2"/><rect x="${x+bw*.25}" y="${H-hc}" width="${bw*.5}" height="${hc}" fill="#3b5bdb" rx="2"/>
+     <circle cx="${x+bw/2}" cy="${H+8}" r="5" fill="${r||v||eS[i]?(r>=0?'#2f9e44':'#e03131'):'#ced4da'}"/><text x="${x+bw/2}" y="${H+26}" text-anchor="middle" font-size="12" fill="currentColor" opacity=".7">${mes[i]}</text></g>`}).join('')}</svg>`;
+  const linhas=FDRE_CH.map(([k,n])=>{const nome=k==='com_vend'?'(−) Comissão de vendedores / custos das obras':k==='receita'?'(+) Comissões (Chamae) e vendas (Chama Solar)':n; let a,b;
+    if(k.startsWith('=')){const ks={'=liq':['receita','outras_receitas','impostos'],'=mc':['receita','outras_receitas','impostos','com_vend'],'=op':['receita','outras_receitas','impostos','com_vend','pessoal','comercial','administrativa'],'=res':['receita','outras_receitas','impostos','com_vend','pessoal','comercial','administrativa','financeiro']}[k]||[]; a=ks.reduce((s,x)=>s+tot(g(VC,x)),0); b=ks.reduce((s,x)=>s+tot(g(VS,x)),0)} else {a=tot(g(VC,k)); b=tot(g(VS,k))}
+    const c=v=>`<td class="n${v<0?' bad':''}">${v?brl(v):'—'}</td>`; return `<tr style="border-top:1px solid var(--line);${k.startsWith('=')?'font-weight:700;background:var(--surface2)':''}${FIN_FORA.includes(k)?'color:var(--muted)':''}"><td>${nome}</td>${c(a)}${c(b)}${c(a+b)}</tr>`}).join('');
+  const tc=tot(rC), ts=tot(rS);
+  box.innerHTML=`<div class="row" style="justify-content:flex-end;margin-bottom:8px"><span class="hint">Ano ${y} (troque o ano lá em cima)</span></div>
+   <div class="kpis"><div class="kpi"><small>Resultado Chamae ${y}</small><b class="${tc>=0?'ok':'bad'}" style="font-size:20px">${brl(tc)}</b></div><div class="kpi"><small>Resultado Chama Solar ${y}</small><b class="${ts>=0?'ok':'bad'}" style="font-size:20px">${brl(ts)}</b></div><div class="kpi"><small>As duas juntas</small><b class="${tc+ts>=0?'ok':'bad'}" style="font-size:20px">${brl(tc+ts)}</b></div><div class="kpi"><small>Receita das duas</small><b style="font-size:20px">${brl(tot(eC)+tot(eS))}</b></div></div>
+   <div class="card" style="margin-top:12px"><div class="row" style="justify-content:space-between"><b>📊 Receita por mês</b><span class="hint"><i style="display:inline-block;width:10px;height:10px;background:#3b5bdb;border-radius:2px"></i> Chamae &nbsp;<i style="display:inline-block;width:10px;height:10px;background:#ff6700;border-radius:2px"></i> Chama Solar &nbsp;● resultado das duas</span></div>${svg}</div>
+   <div class="card" style="margin-top:12px"><b>DRE ${y} das duas empresas</b><div style="overflow-x:auto;margin-top:6px"><table class="t"><tr><th></th><th class="n">Chamae</th><th class="n">Chama Solar</th><th class="n">Juntas</th></tr>${linhas}</table></div>
+    <p class="hint" style="margin-top:8px">Pelo mês de competência. Se uma empresa pagar algo para a outra, lance como transferência nas duas para não contar como receita e despesa.</p></div>`}
 
 /* ---------- ponto de equilíbrio: quanto a Chamaê precisa receber de comissão (e as fábricas faturarem) para cobrir as despesas fixas ---------- */
 const PE_FIXO=['pessoal','comercial','administrativa','financeiro'];

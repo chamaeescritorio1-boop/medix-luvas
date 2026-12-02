@@ -6003,7 +6003,7 @@ async function finPainel(box){const de=mesIni(FST.y,FST.mo), ate=mesFim(FST.y,FS
     <div class="kpi"><small>Pago no mês</small><b class="bad" style="font-size:20px">${brl(pag)}</b><span class="hint">a pagar ${brl(apag)}</span></div>
     <div class="kpi"><small>Resultado previsto do mês</small><b style="font-size:20px">${brl(rec+arec-pag-apag)}</b><span class="hint">realizado ${brl(rec-pag)}</span></div>
     <div class="kpi"><small>Saldo em contas</small><b style="font-size:20px">${saldo.length?brl(saldo.reduce((a,x)=>a+x.v,0)):'—'}</b><span class="hint">${saldo.length?saldo.map(x=>esc(x.c.nome)+' '+brl(x.v)).join(' · '):'cadastre em Configurar'}</span></div></div>
-   <div id="fgraf"></div>
+   <div id="fgraf"></div><div id="ffluxo"></div>
    <div class="dgrid" style="margin-top:12px"><div class="card"><b>⚠️ Atrasados (${atr.length})</b>${atr.map(linha).join('')||'<p class="hint">Nada atrasado.</p>'}</div>
     <div class="card"><b>⬆️ A pagar nos próximos 7 dias (${proxP.length})</b>${proxP.map(linha).join('')||'<p class="hint">Nada vencendo.</p>'}${proxP.length?`<div class="row" style="justify-content:space-between;padding-top:6px"><span class="hint">Total</span><b class="bad">${brl(proxP.reduce((a,l)=>a+(+l.valor||0),0))}</b></div>`:''}</div>
     <div class="card"><b>⬇️ A receber nos próximos 7 dias</b>${grpR.map(linhaG).join('')||'<p class="hint">Nada previsto.</p>'}${grpR.length?`<div class="row" style="justify-content:space-between;padding-top:6px"><span class="hint">Total</span><b class="ok">${brl(proxR.reduce((a,l)=>a+(+l.valor||0),0))}</b></div>`:''}</div>
@@ -6011,7 +6011,7 @@ async function finPainel(box){const de=mesIni(FST.y,FST.mo), ate=mesFim(FST.y,FS
   box.onclick=e=>{const g=e.target.closest('[data-fgm]'); if(g){const [y,mo]=g.dataset.fgm.split('-'); FST.y=+y; FST.mo=+mo-1; return finView()}
     const rp=e.target.closest('[data-frep]'); if(rp){FST.ab='R'; FFIL.rep=rp.dataset.frep; FFIL.per='30'; FST.st=''; return finView()}
     const r=e.target.closest('[data-fl]'); if(r) finForm([...ab,...L1].find(x=>x.id==r.dataset.fl))}
-  finGraficos(box.querySelector('#fgraf'),L1);
+  finGraficos(box.querySelector('#fgraf'),L1); finFluxo(box.querySelector('#ffluxo'),saldo);
   if(!FSOL()) finPECard(box);
   api(FT()+'fin_xml_fila?select=id&processado=eq.false&limit=200').then(f=>{f=f.filter(x=>!FILA_PULADAS.has(x.id)); if(f.length&&box.isConnected) box.insertAdjacentHTML('afterbegin',`<button class="btn" data-fab="nfe" style="width:100%;margin-bottom:12px">📧 ${f.length} NF-e nova(s) do e-mail — importar agora</button>`)}).catch(()=>{})}
 
@@ -6042,6 +6042,31 @@ async function finGraficos(el,Lmes){if(!el) return; const fimM=mesFim(FST.y,FST.
   el.innerHTML=`<div class="dgrid fgraf" style="margin-top:12px"><div class="card"><div class="row" style="justify-content:space-between"><b>📊 Entrou × saiu nos últimos 12 meses</b><span class="hint"><i style="display:inline-block;width:10px;height:10px;background:#2f9e44;border-radius:2px"></i> entrou &nbsp;<i style="display:inline-block;width:10px;height:10px;background:#e03131;border-radius:2px"></i> saiu</span></div>
      ${svg}<p class="hint" style="margin:6px 0 0">12 meses: entrou ${brl(tot.r)} · saiu ${brl(tot.p)} · <b class="${tot.r>=tot.p?'ok':'bad'}">${tot.r>=tot.p?'sobrou':'faltou'} ${brl(Math.abs(tot.r-tot.p))}</b>. Toque num mês para abrir. Pela competência; empréstimos, transferências e retiradas ficam de fora.</p></div>
     <div class="card"><b>🧭 Para onde foi o dinheiro em ${MESES[FST.mo].toLowerCase()}</b>${pz||'<p class="hint">Nenhuma despesa neste mês.</p>'}${totP?`<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);margin-top:8px;padding-top:6px"><span class="hint">Total de saídas</span><b>${brl(totP)}</b></div>`:''}</div></div>`}
+
+/* Fluxo de caixa dos próximos 90 dias (02/12/2026): saldo de hoje + o que vence para receber − o que vence para pagar,
+   semana a semana. As parcelas de comissão das NF-e ficam de fora (o dinheiro chega pela nota de serviço do mês). */
+async function finFluxo(el,saldo){if(!el) return; const h=hoje(), fim=maisDias(91);
+  let A; try{A=await apiAll(`${FT()}fin_lancamentos?select=tipo,valor,vencimento,descricao,nfe_id,categoria&status=eq.aberto&vencimento=lte.${fim}`)}catch(e){return} if(!el.isConnected) return;
+  A=A.filter(l=>!(l.tipo==='R'&&l.nfe_id)&&!FIN_FORA_FLUXO(l)); const temSaldo=saldo.some(x=>x.c.data_saldo&&(+x.c.saldo_inicial||x.c.saldo_inicial===0)); const s0=saldo.reduce((a,x)=>a+x.v,0);
+  const atrR=A.filter(l=>l.tipo==='R'&&l.vencimento<h).reduce((a,l)=>a+(+l.valor||0),0), atrP=A.filter(l=>l.tipo==='P'&&l.vencimento<h).reduce((a,l)=>a+(+l.valor||0),0);
+  const W=[]; const d0=new Date(h+'T12:00:00'); for(let k=0;k<13;k++){const a=new Date(d0); a.setDate(a.getDate()+k*7); const b=new Date(a); b.setDate(b.getDate()+6); W.push({de:ymd(a),ate:ymd(b),r:0,p:0})}
+  A.filter(l=>l.vencimento>=h).forEach(l=>{const w=W.find(x=>l.vencimento>=x.de&&l.vencimento<=x.ate); if(w) w[l.tipo==='R'?'r':'p']+=+l.valor||0});
+  let ac=s0+atrR-atrP; W.forEach(w=>{ac+=w.r-w.p; w.saldo=ac}); const minW=W.reduce((m,w)=>w.saldo<m.saldo?w:m,W[0]);
+  const mx=Math.max(1,...W.map(w=>Math.max(w.r,w.p))), sMx=Math.max(1,...W.map(w=>Math.abs(w.saldo)),Math.abs(s0)), Wd=620, H=150, bw=Wd/13, z=H/2;
+  const y=v=>z-v/sMx*(z-8); const pts=W.map((w,i)=>`${i*bw+bw/2},${y(w.saldo).toFixed(1)}`).join(' ');
+  const svg=`<svg viewBox="0 0 ${Wd} ${H+30}" style="width:100%;height:auto;display:block" role="img" aria-label="Fluxo de caixa por semana">
+   <line x1="0" x2="${Wd}" y1="${z}" y2="${z}" stroke="currentColor" opacity=".2"/>
+   ${W.map((w,i)=>{const x=i*bw; return `<g><title>${dbr(w.de).slice(0,5)} a ${dbr(w.ate).slice(0,5)} · entra ${brl(w.r)} · sai ${brl(w.p)} · saldo ${brl(w.saldo)}</title>
+     <rect x="${x+bw*.2}" y="${z-w.r/mx*(z-8)*.9}" width="${bw*.28}" height="${w.r/mx*(z-8)*.9}" fill="#2f9e44" opacity=".55" rx="2"/><rect x="${x+bw*.52}" y="${z}" width="${bw*.28}" height="${w.p/mx*(z-8)*.9}" fill="#e03131" opacity=".55" rx="2"/>
+     <text x="${x+bw/2}" y="${H+22}" text-anchor="middle" font-size="11" fill="currentColor" opacity=".65">${dbr(w.de).slice(0,5)}</text></g>`}).join('')}
+   <polyline points="${pts}" fill="none" stroke="#1971c2" stroke-width="3"/>${W.map((w,i)=>`<circle cx="${i*bw+bw/2}" cy="${y(w.saldo).toFixed(1)}" r="4" fill="${w.saldo<0?'#e03131':'#1971c2'}"/>`).join('')}</svg>`;
+  el.innerHTML=`<div class="card" style="margin-top:12px"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px"><b>💧 Fluxo de caixa dos próximos 90 dias</b><span class="hint"><i style="display:inline-block;width:14px;height:3px;background:#1971c2;vertical-align:middle"></i> saldo previsto &nbsp;<i style="display:inline-block;width:10px;height:10px;background:#2f9e44;opacity:.55"></i> entra &nbsp;<i style="display:inline-block;width:10px;height:10px;background:#e03131;opacity:.55"></i> sai</span></div>
+   ${temSaldo?'':`<p class="warn" style="margin:8px 0">Falta o saldo inicial das contas (Configurar › Contas bancárias): sem ele o saldo previsto começa do lugar errado.</p>`}
+   ${svg}
+   <div class="kpis" style="margin-top:8px"><div class="kpi"><small>Saldo hoje</small><b style="font-size:18px">${brl(s0)}</b></div><div class="kpi"><small>Entra em 90 dias</small><b class="ok" style="font-size:18px">${brl(W.reduce((a,w)=>a+w.r,0)+atrR)}</b></div><div class="kpi"><small>Sai em 90 dias</small><b class="bad" style="font-size:18px">${brl(W.reduce((a,w)=>a+w.p,0)+atrP)}</b></div>
+    <div class="kpi"><small>${minW.saldo<0?'⚠️ Fica negativo na semana de':'Menor saldo previsto'}</small><b class="${minW.saldo<0?'bad':''}" style="font-size:18px">${minW.saldo<0?dbr(minW.de).slice(0,5):brl(minW.saldo)}</b>${minW.saldo<0?`<span class="hint">${brl(minW.saldo)}</span>`:''}</div></div>
+   <p class="hint" style="margin:6px 0 0">Conta o que está em aberto (atrasados entram na semana de hoje). As parcelas de comissão das NF-e ficam de fora: o dinheiro chega pela nota de serviço da fábrica. Transferências entre contas não contam.</p></div>`}
+const FIN_FORA_FLUXO=l=>finCat(l.categoria).dre==='transferencia';
 
 /* ---------- ponto de equilíbrio: quanto a Chamaê precisa receber de comissão (e as fábricas faturarem) para cobrir as despesas fixas ---------- */
 const PE_FIXO=['pessoal','comercial','administrativa','financeiro'];

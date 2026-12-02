@@ -6121,7 +6121,7 @@ async function finForm(l0){if(!l0) return; const l={tipo:'P',status:'aberto',ven
   ov.innerHTML=`<div class="sh grid"><b style="font-size:18px">${novo?'Nova':'Editar'} conta a ${tp==='R'?'receber':'pagar'}</b>
    ${l.nfe_id?'<p class="hint">Gerada pela NF-e (comissão). Valor e vencimento podem ser ajustados aqui.</p>':''}
    <label class="f">Descrição<input id="fd" value="${esc(l.descricao||'')}" placeholder="${tp==='R'?'ex.: Comissão Marcon setembro':'ex.: Aluguel do escritório'}"></label>
-   <div class="r2"><label class="f">Categoria<select id="fc">${cats.map(c=>`<option value="${c.id}"${c.id===l.categoria?' selected':''}>${esc(c.grupo)} › ${esc(c.nome)}</option>`).join('')}</select></label>
+   <div class="r2"><label class="f">Categoria <span id="fcsug" class="hint" style="font-weight:400"></span><select id="fc"><option value="">— escolha a categoria —</option>${cats.map(c=>`<option value="${c.id}"${c.id===l.categoria?' selected':''}>${esc(c.grupo)} › ${esc(c.nome)}</option>`).join('')}</select></label>
     <label class="f">Conta bancária<select id="fco"><option value="">—</option>${FIN.contas.filter(c=>c.ativa||c.id===l.conta_id).map(c=>`<option value="${c.id}"${c.id===l.conta_id?' selected':''}>${esc(c.nome)}</option>`).join('')}</select></label></div>
    <div class="r2"><label class="f">Valor (R$)<input id="fv" inputmode="decimal" value="${l.valor!=null?String(l.valor).replace('.',','):''}"></label><label class="f">Vencimento<input id="fve" type="date" value="${l.vencimento}"></label></div>
    <div class="r2"><label class="f">Competência (mês da DRE)<input id="fcp" type="month" value="${(l.competencia||l.vencimento).slice(0,7)}"></label>${FSOL()?`<label class="f">Cliente / obra (opcional)<input id="fcli" value="${esc(l.cliente||'')}" placeholder="ex.: João Silva · Cravinhos"></label>`:`<label class="f">Representada (opcional)<select id="frp"><option value="">—</option>${(REPS||[]).map(r=>`<option value="${r.id}"${r.id===l.rep?' selected':''}>${esc(r.nome)}</option>`).join('')}</select></label>`}</div>
@@ -6130,13 +6130,15 @@ async function finForm(l0){if(!l0) return; const l={tipo:'P',status:'aberto',ven
    <label class="f">Observação<textarea id="fob" rows="2">${esc(l.obs||'')}</textarea></label>
    <div class="row"><button class="btn" id="fsv">Salvar</button>${!novo&&l.status==='aberto'?`<button class="btn ghost" id="fbx">✓ Baixar</button>`:''}${!novo&&l.status==='pago'?`<button class="btn ghost" id="frc">🧾 Emitir recibo</button><button class="btn ghost" id="fest">Desfazer baixa</button>`:''}${!novo&&l.status!=='cancelado'?`<button class="btn ghost" id="fcan">Cancelar lançamento</button>`:''}${!novo?`<button class="btn ghost" id="fdel" style="color:var(--bad)">Excluir</button>`:''}<button class="btn ghost" data-x>Fechar</button></div></div>`;
   document.body.appendChild(ov); const q=s=>ov.querySelector(s); const fim=m_=>{ov.remove(); toast(m_); finView()};
+  let catMexeu=!!l.categoria, tSug; q('#fc').onchange=()=>{catMexeu=true; q('#fcsug').textContent=''};
+  q('#fd').oninput=()=>{if(catMexeu) return; clearTimeout(tSug); tSug=setTimeout(async()=>{const s=await finSugCat(q('#fd').value,tp); if(catMexeu||!s||!ov.isConnected) return; q('#fc').value=s.id; q('#fcsug').textContent='· sugerida '+s.por+' (confira)'},350)};
   let cpMexeu=false; q('#fcp').oninput=()=>cpMexeu=true; q('#fve').onchange=()=>{if(!cpMexeu&&q('#fve').value) q('#fcp').value=q('#fve').value.slice(0,7)};
   ov.onclick=async e=>{const t=e.target; if(t===ov||t.closest('[data-x]')) return ov.remove();
     try{if(t.id==='fbx'){ov.remove(); return finBaixa(l)} if(t.id==='frc'){ov.remove(); return recForm(recDeLanc(l))}
       if(t.id==='fest'){await api(`${FT()}fin_lancamentos?id=eq.${l.id}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({status:'aberto',pago_em:null,valor_pago:null})}); return fim('Baixa desfeita')}
       if(t.id==='fcan'){await api(`${FT()}fin_lancamentos?id=eq.${l.id}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({status:'cancelado'})}); return fim('Lançamento cancelado')}
       if(t.id==='fdel'){if(!confirm('Excluir este lançamento?'+(l.grupo?' (só este; os outros meses/parcelas continuam)':''))) return; await api(`${FT()}fin_lancamentos?id=eq.${l.id}`,{method:'DELETE'}); return fim('Excluído')}
-      if(t.id!=='fsv') return; const desc=q('#fd').value.trim(), val=lerNumBR(q('#fv').value), ve=q('#fve').value; if(!desc||!(val>0)||!ve) return toast('Preencha descrição, valor e vencimento');
+      if(t.id!=='fsv') return; const desc=q('#fd').value.trim(), val=lerNumBR(q('#fv').value), ve=q('#fve').value; if(!desc||!(val>0)||!ve) return toast('Preencha descrição, valor e vencimento'); if(!q('#fc').value){q('#fc').focus(); return toast('Escolha a categoria (ela decide em que linha da DRE o valor entra)')}
       const base={tipo:tp,descricao:desc,categoria:q('#fc').value||null,valor:val,vencimento:ve,competencia:(q('#fcp').value||ve.slice(0,7))+'-01',conta_id:+q('#fco').value||null,rep:q('#frp')?q('#frp').value||null:null,...(q('#fcli')?{cliente:q('#fcli').value.trim()||null}:{}),obs:q('#fob').value.trim()||null};
       if(!novo){if(l.status==='pago'){base.pago_em=q('#fpe').value||l.pago_em; base.valor_pago=lerNumBR(q('#fvp').value)}
         await api(`${FT()}fin_lancamentos?id=eq.${l.id}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify(base)}); return fim('Salvo')}
@@ -6144,6 +6146,30 @@ async function finForm(l0){if(!l0) return; const l={tipo:'P',status:'aberto',ven
       const addM=(d,k)=>{const [y,mo,dd]=d.split('-').map(Number); const ult=new Date(Date.UTC(y,mo-1+k+1,0)).getUTCDate(); return ymd(new Date(Date.UTC(y,mo-1+k,Math.min(dd,ult))))};
       const vp=par>1?Math.round(val/par*100)/100:val; const rows=Array.from({length:n},(_,k)=>({...base,valor:par>1&&k===n-1?Math.round((val-vp*(n-1))*100)/100:vp,vencimento:addM(ve,k),competencia:addM(base.competencia,k).slice(0,8)+'01',grupo,parcela:par>1?`${k+1}/${n}`:null}));
       await api(FT()+'fin_lancamentos',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify(rows)}); fim(n>1?`${n} lançamentos criados`:'Lançamento criado')}catch(err){toast('Erro: '+err.message)}}}
+
+/* Sugestão de categoria pela descrição (01/12/2026): até então a categoria vinha marcada em "Impostos" e 234 contas
+   (salários, aluguel, CPFL…) foram parar na linha de impostos da DRE. Primeiro olha como a própria empresa já
+   classificou descrições parecidas; sem histórico, usa palavras-chave. */
+const FIN_IMPOSTO_RE=/\b(das|darf|simples|imposto|iss|irpj|csll|pis|cofins|icms)\b/;
+const FIN_SUG_RE=[[/salari|\b13\s*[ºo°]|decimo|ferias|folha|holerite/,['salarios','ca_salario_ferias']],[/pro.?labore/,['prolabore']],[/fgts/,['ca_fgts_e_multa_de_fgts','encargos']],[/inss|darf.*prev|\bgps\b/,['ca_darf_prev','encargos']],
+ [/simples.*parcel|parcel.*simples/,['ca_parcelamento_do_simples_nacional','impostos']],[/darf.*parcel/,['ca_darf_parcelamento','impostos']],[/simples|\bdas\b|darf|imposto/,['ca_simples_nacional_das','impostos']],
+ [/aluguel/,['ca_aluguel','aluguel']],[/cpfl|energia/,['ca_energia_eletrica','energia']],[/saerp|daerp|sabesp|\bagua\b/,['ca_agua_e_saneamento','outras_desp']],[/iptu/,['iptu','outras_desp']],
+ [/contab|contador|campez/,['ca_honorarios_contabeis','contador']],[/advog/,['ca_despesas_advogaticias','ca_honorarios_advocaticios','outras_desp']],
+ [/telefon|\btim\b|vivo|claro|internet|med net|alcans/,['ca_telefonia_e_internet','telefone','sistemas']],[/hap ?vida|unimed|saude/,null],[/odonto|dental/,['ca_plano_odontologico_colaboradores','ca_dental']],
+ [/sem parar|pedagio/,['ca_pedagios','veiculo']],[/ticket.*combust|vale.*combust/,['ca_vale_combustivel','combustivel']],[/ticket|vale.*aliment|alimentacao/,['ca_vale_alimentacao','ca_ticket_alimentacao','alimentacao']],
+ [/pronamp/,['ca_parcela_pronamp','emprestimos']],[/juros/,['ca_juros_conta_garantida','juros']],[/garantida|emprestimo|financiamento/,['ca_emprestimos_de_bancos','emprestimos']],
+ [/carro|veiculo|ipva|seguro/,['ca_carro_diretoria','veiculo']],[/tarifa|\bted\b|\bdoc\b/,['ca_tarifas_doc_ted','tarifas']],[/\biof\b/,['ca_iof','juros']],
+ [/sistema|reprio|software|nota control/,['ca_sistema_tecnologico','sistemas']],[/\bcore\b/,['ca_core']],[/crea/,['ca_crea_anual']],[/combust|posto/,['combustivel','viagens']],
+ [/belenus|belenergy|\bkit\b/,['kit']],[/instala/,['instalacao']],[/comiss/,['com_vend','comissao_parceiro']],[/pensao/,['ca_pensao_alimenticia']],[/faxina|limpeza/,['ca_faxinas','escritorio']]];
+const finNormDesc=s=>norm(String(s||'')).toLowerCase().replace(/^\s*\d+\s*\/\s*\d+\s*-\s*/,'').replace(/\d+/g,' ').replace(/[^a-z ]/g,' ').replace(/\s+/g,' ').trim();
+async function finSugCat(desc,tp){const d=finNormDesc(desc), raw=norm(desc).toLowerCase(); if(d.length<3) return null; const ok=id=>FIN.cats.some(c=>c.id===id&&c.ativa&&c.tipo===tp);
+  const pal=d.split(' ').filter(w=>w.length>2&&!/^(boleto|pago|pagamento|para|com|dos|das|sobre|pix|enviado)$/.test(w));
+  if(pal.length){try{const H=await api(`${FT()}fin_lancamentos?select=descricao,categoria&tipo=eq.${tp}&descricao=ilike.*${encodeURIComponent(pal[0].replace(/[aeiouc]/g,'_'))}*&categoria=not.is.null&order=id.desc&limit=300`);
+    const pt={}; for(const h of H){if(h.categoria==='impostos'&&!FIN_IMPOSTO_RE.test(raw)) continue; if(!ok(h.categoria)) continue; const hd=finNormDesc(h.descricao); const n=pal.filter(w=>hd.includes(w)).length; if(n<Math.min(2,pal.length)) continue; pt[h.categoria]=(pt[h.categoria]||0)+n}
+    const m=Object.entries(pt).sort((a,b)=>b[1]-a[1])[0]; if(m) return {id:m[0],por:'pelo histórico'}}catch(e){}}
+  if(/hap ?vida|unimed|saude/.test(raw)){const id=/famil|soci/.test(d)?'ca_plano_de_saude_socios':'ca_plano_de_saude_colaboradores'; if(ok(id)) return {id,por:'pela descrição'}}
+  for(const [re,ids] of FIN_SUG_RE){if(!ids||!re.test(raw)) continue; const id=ids.find(ok); if(id) return {id,por:'pela descrição'}}
+  return null}
 
 /* ---------- recibos (pedido do Victor 03/11/2026): o financeiro preenche, o Sistema gera o PDF no padrão do orçamento. Guardados em fin_config, chave 'recibo:000001' (sem tabela nova) ---------- */
 const REC_CFG0={razao:'Chamae Representações Comerciais',cnpj:'18.308.187/0001-50',end:'',cidade:'',tel:'(16) 99793-7802',email:'victor.crepaldi@chamae.com.br',ass:'',ass_doc:''};

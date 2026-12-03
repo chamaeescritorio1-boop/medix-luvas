@@ -1,5 +1,5 @@
 # Baixa fotos dos produtos do site medixbrasil.com.br e liga ao SKU (código) do catálogo.
-import re, json, os, io, time, urllib.request, html
+import re, json, os, io, time, urllib.request, urllib.parse, html, unicodedata
 from PIL import Image
 UA={'User-Agent':'Mozilla/5.0 (Chamae medix-luvas sync)'}
 def get(u):
@@ -11,6 +11,19 @@ os.makedirs('img',exist_ok=True)
 LOG=[]
 def log(*a):
     s=' '.join(map(str,a)); print(s); LOG.append(s)
+CORES=('azul','amarel','verde','pret','rosa','branc','laranja','vermelh','roxo','cinza','bege')
+def sem_acento(t): return unicodedata.normalize('NFKD',t).encode('ascii','ignore').decode().lower()
+def foto_por_cor(h,principal):
+    # Página com várias cores (ex.: Silverix amarela/azul): cada SKU pega a foto da galeria com a cor do modelo.
+    galeria=list(dict.fromkeys(re.findall(r'data-large="([^"]+\.(?:png|jpe?g|webp))"',h,re.I)))
+    if principal and principal not in galeria: galeria.insert(0,principal)
+    res={}
+    for sku,modelo in re.findall(r'SKU:</span>\s*([0-9]{2,6})\s*</h4>\s*<h3[^>]*>([^<]+)</h3>',h):
+        cor=[c for c in CORES if c in sem_acento(modelo)]
+        if len(cor)!=1: continue
+        fotos=[g for g in galeria if cor[0] in sem_acento(urllib.parse.unquote(g.rsplit('/',1)[-1]))]
+        if fotos: res[sku]=fotos[0]
+    return res
 prods=set()
 for mar in (1,2,3):
     for page in range(1,40):
@@ -31,12 +44,17 @@ for u in sorted(prods):
         m=re.search(r'https://medixbrasil\.s3[^"\' ]+/produtos/[^"\' ]+\.(?:png|jpe?g|webp)',h); img=m.group(0) if m else None
     skus=set(re.findall(r'SKU:\s*([0-9]{2,6})',html.unescape(re.sub('<[^>]+>',' ',h))))
     if not img or not skus: log('sem img/sku',u,img,len(skus)); continue
-    try:
-        im=Image.open(io.BytesIO(get(img))).convert('RGBA'); bg=Image.new('RGB',im.size,(255,255,255)); bg.paste(im,mask=im.split()[3]); im=bg
-        im.thumbnail((600,600))
-    except Exception as e: log('img',u,repr(e)); continue
-    for s in skus:
-        im.save(f'img/{s}.jpg','JPEG',quality=80,optimize=True); mapa[s]={'url':u,'img':img}
+    por_cor=foto_por_cor(h,img); cache={}
+    for s in sorted(skus):
+        f=por_cor.get(s,img)
+        if f not in cache:
+            try:
+                im=Image.open(io.BytesIO(get(f.replace(' ','%20')))).convert('RGBA'); bg=Image.new('RGB',im.size,(255,255,255)); bg.paste(im,mask=im.split()[3]); im=bg
+                im.thumbnail((600,600)); cache[f]=im
+            except Exception as e: log('img',u,f,repr(e)); cache[f]=None
+        if cache[f] is None: continue
+        if f!=img: log('foto pela cor',s,f.rsplit('/',1)[-1])
+        cache[f].save(f'img/{s}.jpg','JPEG',quality=80,optimize=True); mapa[s]={'url':u,'img':f}
     time.sleep(.4)
 json.dump(mapa,open('img/mapa.json','w'),ensure_ascii=False,indent=0)
 json.dump({k:v['url'] for k,v in mapa.items()},open('fichas.json','w'),ensure_ascii=False,indent=0)

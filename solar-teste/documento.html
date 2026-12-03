@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Abrindo o documento…</title></head>
+<body style="font:16px/1.5 sans-serif;padding:30px;color:#333">
+<p id="msg">Abrindo o documento…</p>
+<script>
+/* aba separada da central (noopener): recebe o HTML do documento pelo BroadcastChannel 'sol-doc' */
+(function () {
+  var id = location.hash.slice(1), ok = false, msg = document.getElementById('msg');
+  if (!id || typeof BroadcastChannel === 'undefined') { msg.textContent = 'Documento não encontrado: volte ao sistema e gere de novo.'; return; }
+  var ch = new BroadcastChannel('sol-doc');
+  ch.onmessage = function (e) {
+    if (ok || !e.data || e.data.id !== id || typeof e.data.html !== 'string') return;
+    ok = true; ch.close();
+    try { history.replaceState(null, '', location.pathname); } catch (x) { /* */ }
+    document.open(); document.write(e.data.html); document.close();
+  };
+  (function pede() { if (ok) return; ch.postMessage({ pede: id }); setTimeout(pede, 400); })();
+  setTimeout(function () { if (!ok) msg.textContent = 'Não consegui receber o documento (a aba do sistema foi fechada ou recarregada?). Volte ao sistema e gere de novo.'; }, 30000);
+})();
+</script>
+</body></html>

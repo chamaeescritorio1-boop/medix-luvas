@@ -6316,7 +6316,12 @@ async function finCobrirNFSe(l,pe){if(l.tipo!=='R'||l.categoria!=='comissao'||l.
   if(!confirm(`Nota de serviço da ${repName(l.rep)} (comissões de ${FMES_N[m-1]}/${y}) recebida: ${brl(vn)}.\n\nAs ${P.length} parcela(s) de comissão das NF-e da ${repName(l.rep)} com vencimento até ${dbr(fimM)} somam ${brl(sp)}${Math.abs(dif)>=0.01?` (diferença de ${brl(Math.abs(dif))} ${dif>0?'a mais na nota':'a menos na nota'})`:' (bate certinho)'}.\n\nOK = marcar essas parcelas como pagas por esta nota.`)) return;
   for(let i=0;i<P.length;i+=150) await api(`${FT()}fin_lancamentos?id=in.(${P.slice(i,i+150).map(x=>x.id).join(',')})`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({status:'pago',valor_pago:0,pago_em:pe||hoje(),grupo:'nfse:'+l.id})});
   toast(`${P.length} parcela(s) marcadas como pagas pela nota de serviço`)}
-async function finForm(l0){if(!l0) return; const l={tipo:'P',status:'aberto',vencimento:hoje(),...l0}, novo=!l.id, tp=l.tipo;
+/* Data padrão de uma conta nova (03/12/2026): a Jane lançava janeiro com a tela em janeiro, mas o vencimento vinha com a data de hoje;
+   a conta em que ela esqueceu de trocar a data foi para dezembro e "sumiu" da lista. Agora vem a última data lançada nesse mês,
+   ou o dia 1º do mês que está na tela (hoje, se for o mês atual); a conta bancária repete a última usada. */
+let FIN_ULTV=null, FIN_ULTC=null;
+function finVencPadrao(){const mm=`${FST.y}-${String(FST.mo+1).padStart(2,'0')}`, h=hoje(); if(FIN_ULTV&&FIN_ULTV.slice(0,7)===mm) return FIN_ULTV; return h.slice(0,7)===mm?h:mm+'-01'}
+async function finForm(l0){if(!l0) return; const l={tipo:'P',status:'aberto',...l0}; if(!l.id){if(!l.vencimento) l.vencimento=finVencPadrao(); if(l.conta_id==null&&FIN_ULTC) l.conta_id=FIN_ULTC} const novo=!l.id, tp=l.tipo;
   const ov=document.createElement('div'); ov.className='ov'; const cats=FIN.cats.filter(c=>c.ativa&&c.tipo===tp);
   ov.innerHTML=`<div class="sh grid"><b style="font-size:18px">${novo?'Nova':'Editar'} conta a ${tp==='R'?'receber':'pagar'}</b>
    ${l.nfe_id?'<p class="hint">Gerada pela NF-e (comissão). Valor e vencimento podem ser ajustados aqui.</p>':''}
@@ -6328,7 +6333,7 @@ async function finForm(l0){if(!l0) return; const l={tipo:'P',status:'aberto',ven
    ${novo?`<div class="r2"><label class="f">Essa conta se repete?<select id="frpt"><option value="nao">Não, é uma vez só</option><option value="mes">Sim, todo mês (mesmo valor)</option><option value="par">É parcelada (divide o valor)</option></select></label><label class="f" id="fnl" style="visibility:hidden"><span id="fnt">Por quantos meses?</span><input id="fnv" type="number" min="2" max="60" value="12"></label></div>`:''}
    ${l.status==='pago'?`<div class="r2"><label class="f">Baixado em<input id="fpe" type="date" value="${l.pago_em||''}"></label><label class="f">Valor baixado<input id="fvp" inputmode="decimal" value="${String(l.valor_pago??'').replace('.',',')}"></label></div>`:''}
    <label class="f">Observação<textarea id="fob" rows="2">${esc(l.obs||'')}</textarea></label>
-   <div class="row"><button class="btn" id="fsv">Salvar</button>${!novo&&l.status==='aberto'?`<button class="btn ghost" id="fbx">✓ Baixar</button>`:''}${!novo&&l.status==='pago'?`<button class="btn ghost" id="frc">🧾 Emitir recibo</button><button class="btn ghost" id="fest">Desfazer baixa</button>`:''}${!novo&&l.status!=='cancelado'?`<button class="btn ghost" id="fcan">Cancelar lançamento</button>`:''}${!novo?`<button class="btn ghost" id="fdel" style="color:var(--bad)">Excluir</button>`:''}<button class="btn ghost" data-x>Fechar</button></div></div>`;
+   <div class="row"><button class="btn" id="fsv">Salvar</button>${novo?'<button class="btn ghost" id="fsv2" title="Salva e já abre outra conta com a mesma data e conta bancária">Salvar e lançar outra</button>':''}${!novo&&l.status==='aberto'?`<button class="btn ghost" id="fbx">✓ Baixar</button>`:''}${!novo&&l.status==='pago'?`<button class="btn ghost" id="frc">🧾 Emitir recibo</button><button class="btn ghost" id="fest">Desfazer baixa</button>`:''}${!novo&&l.status!=='cancelado'?`<button class="btn ghost" id="fcan">Cancelar lançamento</button>`:''}${!novo?`<button class="btn ghost" id="fdel" style="color:var(--bad)">Excluir</button>`:''}<button class="btn ghost" data-x>Fechar</button></div></div>`;
   document.body.appendChild(ov); const q=s=>ov.querySelector(s); const fim=m_=>{ov.remove(); toast(m_); finView()};
   if(q('#frpt')) q('#frpt').onchange=()=>{const v=q('#frpt').value; q('#fnl').style.visibility=v==='nao'?'hidden':'visible'; q('#fnt').textContent=v==='par'?'Em quantas parcelas?':'Por quantos meses?'};
   if(q('#fcli')) finObras().then(O=>{const d=q('#fobras'); if(!d) return; d.innerHTML=O.map(v=>`<option value="${esc(v.nome+' · '+v.codigo)}">${dbr(v.data)} · ${esc(v.cidade||'')} · ${brl(v.valor)}</option>`).join('');
@@ -6341,14 +6346,17 @@ async function finForm(l0){if(!l0) return; const l={tipo:'P',status:'aberto',ven
       if(t.id==='fest'){await api(`${FT()}fin_lancamentos?id=eq.${l.id}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({status:'aberto',pago_em:null,valor_pago:null})}); return fim('Baixa desfeita')}
       if(t.id==='fcan'){await api(`${FT()}fin_lancamentos?id=eq.${l.id}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({status:'cancelado'})}); return fim('Lançamento cancelado')}
       if(t.id==='fdel'){if(!confirm('Excluir este lançamento?'+(l.grupo?' (só este; os outros meses/parcelas continuam)':''))) return; await api(`${FT()}fin_lancamentos?id=eq.${l.id}`,{method:'DELETE'}); return fim('Excluído')}
-      if(t.id!=='fsv') return; const desc=q('#fd').value.trim(), val=lerNumBR(q('#fv').value), ve=q('#fve').value; if(!desc||!(val>0)||!ve) return toast('Preencha descrição, valor e vencimento'); if(!q('#fc').value){q('#fc').focus(); return toast('Escolha a categoria (ela decide em que linha da DRE o valor entra)')}
+      const outra=t.id==='fsv2'; if(t.id!=='fsv'&&!outra) return; const desc=q('#fd').value.trim(), val=lerNumBR(q('#fv').value), ve=q('#fve').value; if(!desc||!(val>0)||!ve) return toast('Preencha descrição, valor e vencimento'); if(!q('#fc').value){q('#fc').focus(); return toast('Escolha a categoria (ela decide em que linha da DRE o valor entra)')}
       const base={tipo:tp,descricao:desc,categoria:q('#fc').value||null,valor:val,vencimento:ve,competencia:(q('#fcp').value||ve.slice(0,7))+'-01',conta_id:+q('#fco').value||null,rep:q('#frp')?q('#frp').value||null:null,...(q('#fcli')?{cliente:q('#fcli').value.trim()||null}:{}),obs:q('#fob').value.trim()||null};
       if(!novo){if(l.status==='pago'){base.pago_em=q('#fpe').value||l.pago_em; base.valor_pago=lerNumBR(q('#fvp').value)}
         await api(`${FT()}fin_lancamentos?id=eq.${l.id}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify(base)}); return fim('Salvo')}
       const rpt=q('#frpt').value, nv=Math.min(60,Math.max(1,+q('#fnv').value||1)), rep_=rpt==='mes'?nv:1, par=rpt==='par'?nv:1, n=Math.max(rep_,par), grupo=n>1?'g'+Date.now().toString(36):null;
       const addM=(d,k)=>{const [y,mo,dd]=d.split('-').map(Number); const ult=new Date(Date.UTC(y,mo-1+k+1,0)).getUTCDate(); return ymd(new Date(Date.UTC(y,mo-1+k,Math.min(dd,ult))))};
       const vp=par>1?Math.round(val/par*100)/100:val; const rows=Array.from({length:n},(_,k)=>({...base,valor:par>1&&k===n-1?Math.round((val-vp*(n-1))*100)/100:vp,vencimento:addM(ve,k),competencia:addM(base.competencia,k).slice(0,8)+'01',grupo,parcela:par>1?`${k+1}/${n}`:null}));
-      await api(FT()+'fin_lancamentos',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify(rows)}); fim(n>1?`${n} lançamentos criados`:'Lançamento criado')}catch(err){toast('Erro: '+err.message)}}}
+      await api(FT()+'fin_lancamentos',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify(rows)}); FIN_ULTV=ve; FIN_ULTC=base.conta_id;
+      const mm=`${FST.y}-${String(FST.mo+1).padStart(2,'0')}`, fora=ve.slice(0,7)!==mm;
+      fim((n>1?`${n} lançamentos criados`:'Lançamento criado')+(fora?` para ${dbr(ve)}. Atenção: fora de ${MESES[FST.mo]}/${FST.y}, ele aparece no mês dele.`:''));
+      if(outra) setTimeout(()=>finForm({tipo:tp}),350)}catch(err){toast('Erro: '+err.message)}}}
 
 /* Sugestão de categoria pela descrição (01/12/2026): até então a categoria vinha marcada em "Impostos" e 234 contas
    (salários, aluguel, CPFL…) foram parar na linha de impostos da DRE. Primeiro olha como a própria empresa já

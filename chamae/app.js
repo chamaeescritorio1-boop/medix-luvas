@@ -804,7 +804,7 @@ function eqFicha(p,base){const desc=eqT(p.descricao), at=p.attrs||{}, dc=desc.re
     if(a.tipo==='BOTA PVC') a.cano=/CANO CURTO/.test(desc)?'CURTO':/CANO (ALTO|LONGO)/.test(desc)?'LONGO':'MEDIO';
     a.mts=/MTS/.test(String(at.est||''))?1:0}
   if(eqGrupo(a.tipo)==='C'){ /* 04/12: o que o CA do nosso produto comprova (a ficha/descrição pode dizer mais que o CA) */
-    const ac=x&&x.d?eqLer(x.n+' · '+x.d,''):null; a._cak=ac?{req:ac.req||[],elet:ac.elet,perf:ac.perf,meta:ac.meta,cond:ac.cond}:null;
+    const ac=x&&x.d?eqLer(x.n+' · '+x.d,''):null; a._cak=ac?{req:ac.req||[],elet:ac.elet,perf:ac.perf,meta:ac.meta,cond:ac.cond}:null; if(ac) for(const k of ['elet','perf','meta','cond']) if(ac[k]) a[k]=1; /* o CA do nosso aprova = vale, mesmo se a ficha não marcou */
     const f=new Set(at.f||[]); const rq=new Set(a.req||[]); if(f.has('HIDRO')||a.tipo==='BOTA PVC') rq.add('AGUA'); if(f.has('ANTI')) rq.add('ANTIEST'); a.req=[...rq];
     if(x){const m=String(x.v||'').match(/(\d{2})\/(\d{2})\/(\d{4})/); const venc=/VENC/.test(x.s||'')||(m&&new Date(+m[3],+m[2]-1,+m[1])<new Date(new Date().toDateString())); a._ca={c:String(x.c),ok:!venc,v:x.v||''}} else a._ca=p.ca?{c:String(p.ca),ok:null}:null}
   const man=at.eqf||{}; for(const k in man) if(man[k]!==null&&man[k]!==''&&k[0]!=='_') a[k]=man[k];

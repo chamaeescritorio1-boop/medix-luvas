@@ -14,6 +14,9 @@ for(const f of ['caepi.json','caepi_luvas.json']) for(const x of JSON.parse(fs.r
 const G=JSON.parse(fs.readFileSync(path.join(__dirname,'gabarito.json'),'utf8')).casos; let falhas=0;
 for(const c of G){const x=base.get(c.ca); if(!x){console.log('?? CA',c.ca,'fora da base'); falhas++; continue}
   const q=M.eqLer(x.n+' · '+x.d,x.cor); if(c.extra){const e=M.eqLer(c.extra,'',true); delete e.tipo; Object.assign(q,e)}
-  const R=M.eqRank(q,C,base,{},5,c.ca); const pos=R.findIndex(r=>r.vars.some(v=>c.aceita.includes(String(v.p.cod))))+1; const ok=pos>0&&pos<=c.top; if(!ok) falhas++;
-  console.log(ok?'OK  ':'FALHA',('CA '+c.ca+(c.extra?' + "'+c.extra+'"':'')).padEnd(36),'posição',pos||'-','(máx '+c.top+')','| 1º:',R[0]?R[0].p.cod+' '+Math.round(R[0].pts*100)+'%':'-','|',c.obs)}
+  const R=M.eqRank(q,C,base,{},5,c.ca); const pos=c.aceita?R.findIndex(r=>r.vars.some(v=>c.aceita.includes(String(v.p.cod))))+1:1; let ok=pos>0&&pos<=(c.top||1);
+  /* 04/12: regras de segurança do 1º — requer (características que o 1º tem de ter), proibido (códigos que não podem vir em 1º), selo (selos aceitos no 1º) */
+  const r1=R[0], a1=r1?r1.a:{}; if(c.requer) for(const k in c.requer){const e=c.requer[k], b=a1[k]; if(Array.isArray(e)?!(Array.isArray(b)&&e.every(x=>b.includes(x))):b!==e) ok=false}
+  if(c.proibido&&r1&&r1.vars.some(v=>c.proibido.includes(String(v.p.cod)))) ok=false; if(c.selo&&!(r1&&c.selo.includes(r1.selo))) ok=false; if(!ok) falhas++;
+  console.log(ok?'OK  ':'FALHA',('CA '+c.ca+(c.extra?' + "'+c.extra+'"':'')).padEnd(36),'posição',pos||'-','(máx '+(c.top||1)+')','| 1º:',R[0]?R[0].p.cod+' '+Math.round(R[0].pts*100)+'%':'-','|',c.obs)}
 console.log(`\n${G.length-falhas}/${G.length} casos ok`); process.exit(falhas?1:0)

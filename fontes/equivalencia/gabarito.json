@@ -12,5 +12,18 @@
  {"ca":"16779","aceita":["11356","11357","11358","11359"],"top":1,"obs":"látex + neoprene flocada"},
  {"ca":"41019","aceita":["17","29","30","42"],"top":1,"obs":"procedimento látex com pó"},
  {"ca":"42979","aceita":["10393","10394","10395","10396","14322","14323","14324","14325"],"top":2,"obs":"nitrílica sem forro"},
- {"ca":"25313","aceita":["10393","10394","10395","10396","14322","14323","14324","14325"],"top":2,"obs":"nitrílica texturizada"}
+ {"ca":"25313","aceita":["10393","10394","10395","10396","14322","14323","14324","14325"],"top":2,"obs":"nitrílica texturizada"},
+ {"ca":"47045","requer":{"elet":1},"obs":"04/12 isolante escrito 'passagem de corrente elétrica' → 1º tem de ser eletricista"},
+ {"ca":"49296","requer":{"elet":1},"obs":"04/12 isolante escrito 'contra choques elétricos' → 1º eletricista"},
+ {"ca":"52374","selo":["nao"],"obs":"04/12 bota CONDUTIVA (linha viva) — não temos; nunca sugerir isolante como equivalente"},
+ {"ca":"35047","requer":{"tipo":"BOTA PVC"},"obs":"04/12 bota de PU impermeável inteira → bota PVC, não bota de couro"},
+ {"ca":"53660","requer":{"tipo":"BOTA PVC"},"obs":"04/12 bota de PU branca → bota PVC branca"},
+ {"ca":"53665","requer":{"tipo":"BOTA PVC","bico":"ACO"},"obs":"04/12 bota de PU branca c/ biqueira → bota PVC c/ aço"},
+ {"ca":"48531","requer":{"mat":["LATEX"]},"proibido":["10374"],"obs":"04/12 malha c/ látex corrugado → nunca Meshcut"},
+ {"ca":"49107","proibido":["13189"],"obs":"04/12 tricotada HPPE → nunca Ringcut (anéis de aço)"},
+ {"ca":"29695","requer":{"risco":["CALOR"]},"obs":"04/12 térmica de aramida (chama/radiante) → só luva térmica"},
+ {"ca":"28315","requer":{"risco":["CALOR"]},"obs":"04/12 térmica aramida carbono → só luva térmica"},
+ {"ca":"43135","proibido":["9048"],"obs":"04/12 vinil → nunca Vinilflex (TPE)"},
+ {"ca":"34593","requer":{"desc":"REUT","mat":["PVC"]},"obs":"04/12 PVC reutilizável p/ químico → nunca vinil descartável"},
+ {"ca":"47068","requer":{"mat":["NITRILICA"]},"obs":"04/12 nitrílica c/ suporte têxtil → banho nitrílico, não PVC"}
 ]}

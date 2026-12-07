@@ -7,13 +7,13 @@ const raiz=path.join(__dirname,'..','..');
 const app=fs.readFileSync(path.join(raiz,'chamae','app.js'),'utf8');
 const i=app.indexOf('/*EQV-MOTOR-INICIO*/'), j=app.indexOf('/*EQV-MOTOR-FIM*/'); if(i<0||j<0) throw new Error('bloco EQV-MOTOR não achado');
 const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase();
-const M=new Function('norm',app.slice(i,j)+';return {eqLer,eqRank}')(norm);
+const M=new Function('norm',app.slice(i,j)+';return {eqLer,eqRank,eqOb}')(norm);
 const prodF=process.argv[2]||path.join(__dirname,'produtos.json'), caDir=process.argv[3]||path.join(raiz,'..','conversor-ca');
 const C=JSON.parse(fs.readFileSync(prodF,'utf8')); const base=new Map();
 for(const f of ['caepi.json','caepi_luvas.json']) for(const x of JSON.parse(fs.readFileSync(path.join(caDir,f),'utf8'))) base.set(String(x.c),x);
 const G=JSON.parse(fs.readFileSync(path.join(__dirname,'gabarito.json'),'utf8')).casos; let falhas=0;
 for(const c of G){const x=base.get(c.ca); if(!x){console.log('?? CA',c.ca,'fora da base'); falhas++; continue}
-  const q=M.eqLer(x.n+' · '+x.d,x.cor); if(c.extra){const e=M.eqLer(c.extra,'',true); delete e.tipo; Object.assign(q,e)}
+  const q=M.eqOb(M.eqLer(x.n+' · '+x.d,x.cor),x.o); if(c.extra){const e=M.eqLer(c.extra,'',true); delete e.tipo; Object.assign(q,e)}
   const R=M.eqRank(q,C,base,{},5,c.ca); const pos=c.aceita?R.findIndex(r=>r.vars.some(v=>c.aceita.includes(String(v.p.cod))))+1:1; let ok=pos>0&&pos<=(c.top||1);
   /* 04/12: regras de segurança do 1º — requer (características que o 1º tem de ter), proibido (códigos que não podem vir em 1º), selo (selos aceitos no 1º) */
   const r1=R[0], a1=r1?r1.a:{}; if(c.requer) for(const k in c.requer){const e=c.requer[k], b=a1[k]; if(Array.isArray(e)?!(Array.isArray(b)&&e.every(x=>b.includes(x))):b!==e) ok=false}

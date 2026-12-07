@@ -1,33 +1,308 @@
-{"_leia":"Casos que o motor de semelhança (chamae/app.js, bloco EQV-MOTOR) tem de acertar SEM as indicações dos vendedores. 'top' = posição máxima aceita; 'aceita' = códigos do modelo certo (qualquer tamanho/cor). Rodar: node teste_equivalencia.js (precisa produtos.json, ver LEIA-ME.md).",
-"casos":[
- {"ca":"38530","aceita":["700209","700294"],"top":1,"obs":"botina elástico microfibra composite isolante"},
- {"ca":"45599","aceita":["700196","700231","700283","700209","700294"],"top":3,"obs":"botina elástico microfibra ocupacional"},
- {"ca":"42291","aceita":["700446","700447","700448","700453"],"top":1,"obs":"CA da própria Marluvas (bota PVC)"},
- {"ca":"40677","extra":"botina nobuck marrom","aceita":["700312","700323","700457","700314","701925","701924"],"top":1,"obs":"PS-139 nobuck marrom ocupacional"},
- {"ca":"40677","aceita":["700305","700097","700136","700260","700399","700312"],"top":1,"obs":"sem dizer nobuck: botina couro ocupacional cadarço"},
- {"ca":"38396","aceita":["700215","700190","700712","700539"],"top":3,"obs":"botina cadarço microfibra composite isolante antiperfurante"},
- {"ca":"37931","aceita":["10383","13613","13614"],"top":1,"obs":"tricotada com pigmentos"},
- {"ca":"43392","aceita":["11356","11357","11358","11359"],"top":1,"obs":"látex + neoprene flocada"},
- {"ca":"5774","aceita":["11356","11357","11358","11359"],"top":1,"obs":"látex + neoprene flocada"},
- {"ca":"16779","aceita":["11356","11357","11358","11359"],"top":1,"obs":"látex + neoprene flocada"},
- {"ca":"41019","aceita":["17","29","30","42"],"top":1,"obs":"procedimento látex com pó"},
- {"ca":"42979","aceita":["10393","10394","10395","10396","14322","14323","14324","14325"],"top":2,"obs":"nitrílica sem forro"},
- {"ca":"25313","aceita":["10393","10394","10395","10396","14322","14323","14324","14325"],"top":2,"obs":"nitrílica texturizada"},
- {"ca":"47045","requer":{"elet":1},"obs":"04/12 isolante escrito 'passagem de corrente elétrica' → 1º tem de ser eletricista"},
- {"ca":"49296","requer":{"elet":1},"obs":"04/12 isolante escrito 'contra choques elétricos' → 1º eletricista"},
- {"ca":"52374","selo":["nao"],"obs":"04/12 bota CONDUTIVA (linha viva) — não temos; nunca sugerir isolante como equivalente"},
- {"ca":"35047","requer":{"tipo":"BOTA PVC"},"obs":"04/12 bota de PU impermeável inteira → bota PVC, não bota de couro"},
- {"ca":"53660","requer":{"tipo":"BOTA PVC"},"obs":"04/12 bota de PU branca → bota PVC branca"},
- {"ca":"53665","requer":{"tipo":"BOTA PVC","bico":"ACO"},"obs":"04/12 bota de PU branca c/ biqueira → bota PVC c/ aço"},
- {"ca":"48531","requer":{"mat":["LATEX"]},"proibido":["10374"],"obs":"04/12 malha c/ látex corrugado → nunca Meshcut"},
- {"ca":"49107","proibido":["13189"],"obs":"04/12 tricotada HPPE → nunca Ringcut (anéis de aço)"},
- {"ca":"29695","requer":{"risco":["CALOR"]},"obs":"04/12 térmica de aramida (chama/radiante) → só luva térmica"},
- {"ca":"28315","requer":{"risco":["CALOR"]},"obs":"04/12 térmica aramida carbono → só luva térmica"},
- {"ca":"43135","proibido":["9048"],"obs":"04/12 vinil → nunca Vinilflex (TPE)"},
- {"ca":"34593","requer":{"desc":"REUT","mat":["PVC"]},"obs":"04/12 PVC reutilizável p/ químico → nunca vinil descartável"},
- {"ca":"47068","requer":{"mat":["NITRILICA"]},"obs":"04/12 nitrílica c/ suporte têxtil → banho nitrílico, não PVC"},
- {"ca":"53052","selo":["nao"],"obs":"04/12 homologação: bota de bombeiro → não temos (antichama/metatarso/antiestático): Não substitui"},
- {"ca":"40963","selo":["nao","sem","prox"],"obs":"04/12 homologação: sapato antiestático → nunca Equivalente sem antiestático comprovado no CA"},
- {"ca":"15858","selo":["sem"],"obs":"04/12 homologação: CA não diz o fechamento → com ressalvas (perguntar), não Equivalente"},
- {"ca":"40042","aceita":["700408","700310"],"selo":["eq"],"obs":"04/12 homologação: sapato couro cadarço aço PU bid → Equivalente técnico"}
-]}
+{
+ "_leia": "Casos que o motor de semelhança (chamae/app.js, bloco EQV-MOTOR) tem de acertar SEM as indicações dos vendedores. 'top' = posição máxima aceita; 'aceita' = códigos do modelo certo (qualquer tamanho/cor). Rodar: node teste_equivalencia.js (precisa produtos.json, ver LEIA-ME.md).",
+ "casos": [
+  {
+   "ca": "38530",
+   "aceita": [
+    "700209",
+    "700294"
+   ],
+   "top": 1,
+   "obs": "botina elástico microfibra composite isolante"
+  },
+  {
+   "ca": "45599",
+   "aceita": [
+    "700196",
+    "700231",
+    "700283",
+    "700209",
+    "700294"
+   ],
+   "top": 3,
+   "obs": "botina elástico microfibra ocupacional"
+  },
+  {
+   "ca": "42291",
+   "aceita": [
+    "700446",
+    "700447",
+    "700448",
+    "700453"
+   ],
+   "top": 1,
+   "obs": "CA da própria Marluvas (bota PVC)"
+  },
+  {
+   "ca": "40677",
+   "extra": "botina nobuck marrom",
+   "aceita": [
+    "700312",
+    "700323",
+    "700457",
+    "700314",
+    "701925",
+    "701924"
+   ],
+   "top": 1,
+   "obs": "PS-139 nobuck marrom ocupacional"
+  },
+  {
+   "ca": "40677",
+   "aceita": [
+    "700305",
+    "700097",
+    "700136",
+    "700260",
+    "700399",
+    "700312"
+   ],
+   "top": 1,
+   "obs": "sem dizer nobuck: botina couro ocupacional cadarço"
+  },
+  {
+   "ca": "38396",
+   "aceita": [
+    "700215",
+    "700190",
+    "700712",
+    "700539"
+   ],
+   "top": 3,
+   "obs": "botina cadarço microfibra composite isolante antiperfurante"
+  },
+  {
+   "ca": "37931",
+   "aceita": [
+    "10383",
+    "13613",
+    "13614"
+   ],
+   "top": 1,
+   "obs": "tricotada com pigmentos"
+  },
+  {
+   "ca": "43392",
+   "aceita": [
+    "11356",
+    "11357",
+    "11358",
+    "11359"
+   ],
+   "top": 1,
+   "obs": "látex + neoprene flocada"
+  },
+  {
+   "ca": "5774",
+   "aceita": [
+    "11356",
+    "11357",
+    "11358",
+    "11359"
+   ],
+   "top": 1,
+   "obs": "látex + neoprene flocada"
+  },
+  {
+   "ca": "16779",
+   "aceita": [
+    "11356",
+    "11357",
+    "11358",
+    "11359"
+   ],
+   "top": 1,
+   "obs": "látex + neoprene flocada"
+  },
+  {
+   "ca": "41019",
+   "aceita": [
+    "17",
+    "29",
+    "30",
+    "42"
+   ],
+   "top": 1,
+   "obs": "procedimento látex com pó"
+  },
+  {
+   "ca": "42979",
+   "aceita": [
+    "10393",
+    "10394",
+    "10395",
+    "10396",
+    "14322",
+    "14323",
+    "14324",
+    "14325"
+   ],
+   "top": 2,
+   "obs": "nitrílica sem forro"
+  },
+  {
+   "ca": "25313",
+   "aceita": [
+    "10393",
+    "10394",
+    "10395",
+    "10396",
+    "14322",
+    "14323",
+    "14324",
+    "14325"
+   ],
+   "top": 2,
+   "obs": "nitrílica texturizada"
+  },
+  {
+   "ca": "47045",
+   "requer": {
+    "elet": 1
+   },
+   "obs": "04/12 isolante escrito 'passagem de corrente elétrica' → 1º tem de ser eletricista"
+  },
+  {
+   "ca": "49296",
+   "requer": {
+    "elet": 1
+   },
+   "obs": "04/12 isolante escrito 'contra choques elétricos' → 1º eletricista"
+  },
+  {
+   "ca": "52374",
+   "selo": [
+    "nao"
+   ],
+   "obs": "04/12 bota CONDUTIVA (linha viva) — não temos; nunca sugerir isolante como equivalente"
+  },
+  {
+   "ca": "35047",
+   "requer": {
+    "tipo": "BOTA PVC"
+   },
+   "obs": "04/12 bota de PU impermeável inteira → bota PVC, não bota de couro"
+  },
+  {
+   "ca": "53660",
+   "requer": {
+    "tipo": "BOTA PVC"
+   },
+   "obs": "04/12 bota de PU branca → bota PVC branca"
+  },
+  {
+   "ca": "53665",
+   "requer": {
+    "tipo": "BOTA PVC",
+    "bico": "ACO"
+   },
+   "obs": "04/12 bota de PU branca c/ biqueira → bota PVC c/ aço"
+  },
+  {
+   "ca": "48531",
+   "requer": {
+    "mat": [
+     "LATEX"
+    ]
+   },
+   "proibido": [
+    "10374"
+   ],
+   "obs": "04/12 malha c/ látex corrugado → nunca Meshcut"
+  },
+  {
+   "ca": "49107",
+   "proibido": [
+    "13189"
+   ],
+   "obs": "04/12 tricotada HPPE → nunca Ringcut (anéis de aço)"
+  },
+  {
+   "ca": "29695",
+   "requer": {
+    "risco": [
+     "CALOR"
+    ]
+   },
+   "obs": "04/12 térmica de aramida (chama/radiante) → só luva térmica"
+  },
+  {
+   "ca": "28315",
+   "requer": {
+    "risco": [
+     "CALOR"
+    ]
+   },
+   "obs": "04/12 térmica aramida carbono → só luva térmica"
+  },
+  {
+   "ca": "43135",
+   "proibido": [
+    "9048"
+   ],
+   "obs": "04/12 vinil → nunca Vinilflex (TPE)"
+  },
+  {
+   "ca": "34593",
+   "requer": {
+    "desc": "REUT",
+    "mat": [
+     "PVC"
+    ]
+   },
+   "obs": "04/12 PVC reutilizável p/ químico → nunca vinil descartável"
+  },
+  {
+   "ca": "47068",
+   "requer": {
+    "mat": [
+     "NITRILICA"
+    ]
+   },
+   "obs": "04/12 nitrílica c/ suporte têxtil → banho nitrílico, não PVC"
+  },
+  {
+   "ca": "53052",
+   "selo": [
+    "nao"
+   ],
+   "obs": "04/12 homologação: bota de bombeiro → não temos (antichama/metatarso/antiestático): Não substitui"
+  },
+  {
+   "ca": "40963",
+   "selo": [
+    "nao",
+    "sem",
+    "prox"
+   ],
+   "obs": "04/12 homologação: sapato antiestático → nunca Equivalente sem antiestático comprovado no CA"
+  },
+  {
+   "ca": "15858",
+   "selo": [
+    "sem"
+   ],
+   "obs": "04/12 homologação: CA não diz o fechamento → com ressalvas (perguntar), não Equivalente"
+  },
+  {
+   "ca": "40042",
+   "aceita": [
+    "700408",
+    "700310"
+   ],
+   "selo": [
+    "eq"
+   ],
+   "obs": "04/12 homologação: sapato couro cadarço aço PU bid → Equivalente técnico"
+  },
+  {
+   "ca": "49936",
+   "aceita": [
+    "700214",
+    "701733"
+   ],
+   "top": 3,
+   "obs": "07/12 Victor: botina velcro isolante composite antiperfuro → mostrar a de velcro (microfibra) entre as 3"
+  }
+ ]
+}

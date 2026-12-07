@@ -880,7 +880,10 @@ function eqRank(q,C,base,conf,n,ca){const g=eqGrupo(q.tipo); conf=conf||{}; cons
     r.pts+=(a.mts?.004:0); res.push({p,a,...r})}
   res.sort((x,y)=>y.pts-x.pts);
   const fam=new Map(); for(const r of res){const k=eqFam(r.p); const f=fam.get(k); if(!f){fam.set(k,{...r,vars:[r]})} else f.vars.push(r)}
-  return [...fam.values()].slice(0,n||3)}
+  const F=[...fam.values()], N=n||3, out=F.slice(0,N);
+  /* 07/12 (Victor, CA 49936): se nenhum dos 3 tem o mesmo fechamento do concorrente, traz em 3º o melhor que tem o fechamento e atende todas as proteções (mesmo que o material seja outro) */
+  if(g==='C'&&q.fech&&N>=3&&!out.some(r=>r.a.fech===q.fech)){const alt=F.slice(N).find(r=>r.a.fech===q.fech&&!r.trava.length&&r.selo!=='nao'); if(alt) out[N-1]={...alt,altFech:1}}
+  return out}
 /*EQV-MOTOR-FIM*/
 
 /* tela "⇄ Equivalentes": CA do concorrente (com foto) + o que o cliente escreveu → 3 modelos nossos com ✓/≈/✕, selo, perguntas, indicação do vendedor */
@@ -1067,7 +1070,7 @@ async function eqAbrir(rep,o,q0){const st={q:String(q0||'').replace(/^CA\s*/i,''
         const lin=eqTab(r.lin||[],'Nosso '+p.cod);
         const vars=(r.vars||[]).filter(v=>v.p.id!==p.id); const est=String((p.attrs||{}).est||'');
         return `<div class="card" style="margin:0 0 10px${i===0?';border:2px solid var(--accent)':''}"><div class="eqc"><img src="${esc(p.img||'')}" data-zoom="${esc(p.img||'')}" data-cap="${esc(p.cod)}" style="cursor:zoom-in" loading="lazy" onerror="this.style.visibility='hidden'" alt="Foto ${esc(p.cod)}"><div style="min-width:0">
-          <div class="row" style="gap:6px;align-items:center;flex-wrap:wrap">${i===0?'<b style="color:var(--accent)">1º · O MAIS PRÓXIMO</b>':`<b>${i+1}º</b>`}<span class="eqs" style="color:${sl[1]};background:${sl[2]}">${sl[0]}${esc(trv)}</span><b style="font-size:18px">${Math.min(100,Math.round(r.pts*100))}%</b>${r.ind?`<span class="tag" title="${esc(r.ind.motivo||'')}">👍 ${r.ind.tipo==='igual'?'Equivalente':'Semelhante'} indicado por ${esc(r.ind.por||'vendedor')}</span>`:''}${r.mesmoCA?'<span class="tag">Mesmo CA</span>':''}</div>
+          <div class="row" style="gap:6px;align-items:center;flex-wrap:wrap">${i===0?'<b style="color:var(--accent)">1º · O MAIS PRÓXIMO</b>':`<b>${i+1}º</b>`}${r.altFech?`<span class="tag">Opção com ${esc(eqV('fech',r.a.fech))}</span>`:''}<span class="eqs" style="color:${sl[1]};background:${sl[2]}">${sl[0]}${esc(trv)}</span><b style="font-size:18px">${Math.min(100,Math.round(r.pts*100))}%</b>${r.ind?`<span class="tag" title="${esc(r.ind.motivo||'')}">👍 ${r.ind.tipo==='igual'?'Equivalente':'Semelhante'} indicado por ${esc(r.ind.por||'vendedor')}</span>`:''}${r.mesmoCA?'<span class="tag">Mesmo CA</span>':''}</div>
           <div style="margin-top:4px"><b>${esc(repName(p.rep))} ${esc(p.cod)}</b> · ${esc(p.descricao||'')}</div>
           <div class="hint" style="font-size:12.5px">${[est,pr?brl(pr)+' (tabela do orçamento)':'',r.ind&&r.ind.motivo?'“'+r.ind.motivo+'”':''].filter(Boolean).map(esc).join(' · ')}</div>
           ${vars.length?`<div class="hint" style="font-size:12.5px;margin-top:2px">Também: ${vars.slice(0,6).map(v=>`<button class="chip" style="padding:3px 8px;font-size:12px" data-eqadd="${v.p.id}" title="${esc(v.p.descricao)}">+ ${esc(v.p.cod)} ${esc(v.p.rep==='medix'&&typeof tamMx==='function'&&tamMx(v.p)?tamMx(v.p).lab:eqV('cor',(v.a&&v.a.cor)||[]))}</button>`).join(' ')}</div>`:''}

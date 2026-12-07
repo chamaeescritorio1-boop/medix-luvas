@@ -6293,6 +6293,18 @@ async function finPECard(box){let R; try{R=await finPE()}catch(e){return} if(!bo
    <details style="margin-top:8px"><summary class="hint" style="cursor:pointer">Despesas fixas consideradas</summary><table class="t" style="margin-top:6px">${Object.entries(R.grupos).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<tr><td>${esc(nomes[k]||k)}</td><td class="n">${brl(v)}</td></tr>`).join('')}</table></details></div>`)}
 
 /* ---------- contas a receber / a pagar ---------- */
+/* Busca em outros meses (07/12/2026): a 2ª parcela de uma NF, lançada para janeiro, "não aparecia" com a tela em dezembro.
+   Com algo digitado na busca, mostra também o que achou fora do período da tela, com atalho para o mês. */
+let FOUT_T=0;
+async function finOutrosMeses(tp,q,de,ate){const box=$('#foutros'); if(!box) return; box.innerHTML=''; if(!q||FFIL.per==='tudo'||q.length<3) return; const t0=++FOUT_T;
+  const w=q.split(/\s+/).sort((a,b)=>b.length-a.length)[0].replace(/[^\p{L}\p{N}]/gu,''); if(w.length<3) return;
+  const pat='*'+w.replace(/[aeiou]/gi,'_')+'*'; let L=[];
+  try{L=await apiAll(`${FT()}fin_lancamentos?select=id,descricao,cliente,valor,vencimento,status,pago_em,competencia&tipo=eq.${tp}&status=neq.cancelado&or=(descricao.ilike.${encodeURIComponent(pat)},cliente.ilike.${encodeURIComponent(pat)})&order=vencimento`)}catch(e){return}
+  if(t0!==FOUT_T||!box.isConnected) return; const dc=FFIL.dt;
+  L=L.filter(l=>{const d=l[dc]||l.vencimento; return (de&&d<de)||(ate&&d>ate)}).filter(l=>q.split(/\s+/).every(x=>norm([l.descricao,l.cliente].join(' ')).includes(x)));
+  if(!L.length) return;
+  box.innerHTML=`<div class="card" style="margin-top:10px"><b>🔎 Também encontrei ${L.length} fora deste período</b><table class="t" style="margin-top:6px">${L.slice(0,30).map(l=>`<tr data-fom="${(l[dc]||l.vencimento).slice(0,7)}" style="cursor:pointer"><td>${dbr(l.vencimento)}</td><td>${esc(l.descricao)}</td><td class="n">${brl(l.valor)}</td><td class="hint">${l.status==='pago'?'pago':'em aberto'} · ver o mês ▸</td></tr>`).join('')}</table>${L.length>30?`<p class="hint">e mais ${L.length-30}… escolha Período: Todo o período.</p>`:''}</div>`}
+/* ---------- contas a receber / a pagar (lista) ---------- */
 /* filtros de contas a pagar/receber (pedido do Victor 03/11/2026): busca por nome/descrição, período (mês, semana, 30 dias, ano, tudo ou de/até) por vencimento, pagamento ou competência, categoria, representada e conta */
 const FFIL={q:'',per:'mes',dt:'vencimento',de:'',ate:'',cat:'',rep:'',conta:''};
 const FPER=[['mes','Mês escolhido'],['sem','Esta semana'],['30','Próximos 30 dias'],['ano','Ano inteiro'],['tudo','Todo o período'],['custom','Escolher datas…']];
@@ -6320,7 +6332,7 @@ async function finLista(box){const tp=FST.ab, h=hoje(); const [de,ate]=finPeriod
      ${sel('cat','Categoria','Todas',cats.map(c=>[c.id,c.grupo?c.grupo+' › '+c.nome:c.nome]))}${FSOL()?'':sel('rep','Representada','Todas',repsL.map(r=>[r.id,r.nome]))}${sel('conta','Conta bancária','Todas',contas.map(c=>[c.id,c.nome]))}</div></details>
     <div class="ffil-res"><span class="hint" id="fresumo"></span><button class="chip" id="flimpa" hidden></button></div></div>
    ${tp==='R'&&FSOL()?'<div id="fvendsol"></div>':''}<div id="fres"></div>`;
-  const res=$('#fres');
+  const res=$('#fres'); FST.lim=FST.lim||100;
   const render=()=>{const q=norm(FFIL.q).trim(), qd=q.replace(/\D/g,'');
     const B=L1.filter(l=>(!FFIL.cat||l.categoria===FFIL.cat)&&(!FFIL.rep||l.rep===FFIL.rep)&&(!FFIL.conta||String(l.conta_id)===String(FFIL.conta))&&(!q||q.split(/\s+/).every(w=>norm([l.descricao,l.cliente,l.obs,l.parcela,finCat(l.categoria).nome,l.rep?repName(l.rep):''].join(' ')).includes(w))||(qd.length>=4&&String(l.cnpj||'').includes(qd))));
     const tot=k=>B.filter(l=>finStatus(l)===k).reduce((a,l)=>a+(+(k==='pago'?l.valor_pago??l.valor:l.valor)||0),0);
@@ -6334,7 +6346,11 @@ async function finLista(box){const tp=FST.ab, h=hoje(); const [de,ate]=finPeriod
     res.innerHTML=`<div class="kpis"><div class="kpi"><small>${tp==='R'&&!FSOL()?'Aguardando o cliente pagar':'Em aberto'}</small><b style="font-size:20px">${brl(tot('aberto'))}</b></div>${tp==='R'&&!FSOL()?`<div class="kpi"><small>Cliente pagou (previsto), falta a fábrica repassar</small><b style="font-size:20px;color:#3b82f6">${brl(tot('previsto'))}</b></div><div class="kpi"><small>Cliente em atraso (aviso da fábrica)</small><b class="bad" style="font-size:20px">${brl(tot('inadimplente')+tot('atrasado'))}</b></div>`:`<div class="kpi"><small>Atrasado</small><b class="bad" style="font-size:20px">${brl(tot('atrasado'))}</b></div>`}<div class="kpi"><small>${tp==='R'?'Recebido':'Pago'}</small><b class="ok" style="font-size:20px">${brl(tot('pago'))}</b></div>${tp==='R'?'':`<div class="kpi"><small>Total ${FFIL.per==='mes'?'do mês':'do período'}</small><b style="font-size:20px">${brl(tot('aberto')+tot('atrasado')+tot('pago'))}</b></div>`}</div>
    <div class="row" style="margin:10px 0">${(tp==='R'&&!FSOL()?[['','Todos'],['aberto','Aguardando cliente'],['previsto','Cliente pagou (previsto)'],['inadimplente','Cliente em atraso'],['atrasado','Atrasados'],['pago','Recebidos'],['cancelado','Cancelados']]:[['','Todos'],['aberto','Em aberto'],['atrasado','Atrasados'],['pago','Pagos'],['cancelado','Cancelados']]).map(([k,l])=>`<button class="chip${FST.st===k?' on':''}" data-fst="${k}">${l}</button>`).join('')}<span style="flex:1"></span>${tp==='R'&&!FSOL()?`<button class="chip${FST.agr!==false?' on':''}" id="fagr" title="Mostrar um cartão por fábrica ou a lista inteira">🏭 Agrupar por fábrica</button>`:''}${tp==='R'&&B.some(l=>finStatus(l)==='previsto')?'<button class="btn ghost sm" id="fprev">✓ Fábrica pagou as previstas</button>':''}<button class="btn ghost sm" id="fxls">Excel</button>${tp==='R'?'<button class="btn ghost sm" id="fxmlR" title="XML das NF-e das fábricas: lança as parcelas de comissão aqui no A receber">⬆ Importar XML / NF-e</button><input id="fxmlRf" type="file" accept=".xml,text/xml" multiple hidden>':''}${tp==='P'?'<button class="btn ghost sm" id="fca">⬆ Importar Conta Azul (PDF/Excel)</button><input id="fcaf" type="file" accept=".pdf,.xlsx,.xls,.csv" multiple hidden>':''}<button class="btn sm" id="fnovo">+ ${tp==='R'?'Conta a receber':'Conta a pagar'}</button></div>
    <div style="overflow-x:auto"><table class="t"><tr><th>Vencimento</th><th>Descrição</th><th>Categoria</th><th class="n">Valor</th><th>Situação</th><th></th></tr>
-   ${(agrupa?linhasAgr(F):F.map(linhaL).join(''))||`<tr><td colspan="6" class="hint" style="padding:12px 0">${finFilAtivos()||FST.st?'Nenhum lançamento com esses filtros.':'Nenhum lançamento neste mês.'}</td></tr>`}</table></div>`;
+   ${(agrupa?linhasAgr(F):F.slice(0,FST.lim).map(linhaL).join(''))||`<tr><td colspan="6" class="hint" style="padding:12px 0">${finFilAtivos()||FST.st?'Nenhum lançamento com esses filtros.':'Nenhum lançamento neste mês.'}</td></tr>`}</table></div>
+   ${!agrupa&&F.length>FST.lim?`<div class="row" style="justify-content:center;margin:10px 0;gap:8px"><span class="hint">Mostrando ${FST.lim} de ${F.length}</span><button class="btn ghost sm" data-fmais="100">Mostrar mais 100</button><button class="btn ghost sm" data-fmais="all">Mostrar todos</button></div>`:''}
+   ${FFIL.per==='mes'?`<div class="row" style="justify-content:space-between;margin:12px 0;gap:8px"><button class="btn ghost sm" data-fmes="-1">◂ ${MESES[(FST.mo+11)%12]}${FST.mo===0?' '+(FST.y-1):''}</button><button class="btn ghost sm" data-fmes="1">${MESES[(FST.mo+1)%12]}${FST.mo===11?' '+(FST.y+1):''} ▸</button></div>`:''}
+   <div id="foutros"></div>`;
+    finOutrosMeses(tp,q,de,ate);
     const caf=$('#fcaf'); if(caf) caf.onchange=()=>{if(caf.files.length) finImportarCA([...caf.files])}
     const xf=$('#fxmlRf'); if(xf) xf.onchange=()=>{if(xf.files.length) finXMLnoReceber([...xf.files])}};
   render(); if(tp==='R'&&FSOL()) finVendasSolar($('#fvendsol'),de,ate);
@@ -6342,7 +6358,10 @@ async function finLista(box){const tp=FST.ab, h=hoje(); const [de,ate]=finPeriod
     api(FT()+'fin_xml_fila?select=id&processado=eq.false&limit=200').then(f=>{f=f.filter(x=>!FILA_PULADAS.has(x.id)); const b=$('#fxmlR'); if(f.length&&b&&box.isConnected&&!$('#fxmlFila')) b.insertAdjacentHTML('beforebegin',`<button class="btn sm" id="fxmlFila">📧 ${f.length} NF-e do e-mail — importar</button>`)}).catch(()=>{})}
   let tq; box.oninput=e=>{const k=e.target.dataset.ff; if(k!=='q') return; clearTimeout(tq); tq=setTimeout(()=>{FFIL.q=e.target.value; render()},200)};
   box.onchange=e=>{const k=e.target.dataset.ff; if(!k||k==='q') return; FFIL[k]=e.target.value; if(k==='per'&&FFIL.per==='custom'&&!FFIL.de){FFIL.de=mesIni(FST.y,FST.mo); FFIL.ate=mesFim(FST.y,FST.mo)} if(k==='per') return finView(); finLista(box)};
-  box.onclick=async e=>{const t=e.target; if(t.id==='flimpa'){Object.assign(FFIL,{q:'',per:'mes',dt:'vencimento',de:'',ate:'',cat:'',rep:'',conta:''}); FST.st=''; return finView()}
+  box.onclick=async e=>{const t=e.target; const fm=t.closest('[data-fmais]'); if(fm){FST.lim=fm.dataset.fmais==='all'?1e9:FST.lim+100; return render()}
+    const fn=t.closest('[data-fmes]'); if(fn){const k=FST.y*12+FST.mo+(+fn.dataset.fmes); FST.y=Math.floor(k/12); FST.mo=k%12; FST.lim=100; window.scrollTo(0,0); return finView()}
+    const fo=t.closest('[data-fom]'); if(fo){const [y,m]=fo.dataset.fom.split('-'); FST.y=+y; FST.mo=+m-1; FST.lim=100; window.scrollTo(0,0); return finView()}
+    if(t.id==='flimpa'){Object.assign(FFIL,{q:'',per:'mes',dt:'vencimento',de:'',ate:'',cat:'',rep:'',conta:''}); FST.st=''; return finView()}
     const s=t.closest('[data-fst]'); if(s){FST.st=s.dataset.fst; return render()}
     if(t.id==='fagr'){FST.agr=FST.agr===false; return render()} const ga=t.closest('[data-fagr]'); if(ga){FST.agrAb=FST.agrAb||{}; const k_=ga.dataset.fagr; FST.agrAb[k_]=!ga.querySelector('b').textContent.trim().startsWith('▾'); return render()} if(t.id==='fnovo') return finForm({tipo:tp}); if(t.id==='fca') return $('#fcaf').click(); if(t.id==='fxmlR') return $('#fxmlRf').click();
     if(t.id==='fxmlFila'){const fila=(await api(FT()+'fin_xml_fila?select=id,chave,xml,conta&processado=eq.false&order=id&limit=200').catch(()=>[])).filter(x=>!FILA_PULADAS.has(x.id)); if(!fila.length) return toast('Nenhuma NF-e nova no e-mail'); return finXMLnoReceber(fila.map(x=>({name:`e-mail ${x.conta||''} ${x.chave}.xml`,type:'text/xml',fila:x.id,text:async()=>x.xml})),true)}

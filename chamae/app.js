@@ -6500,11 +6500,15 @@ function finLerOFX(txt){const ent=s=>s.replace(/&amp;/g,'&').replace(/&lt;/g,'<'
   const tag=(b,t)=>{const m=b.match(new RegExp('<'+t+'>([^<\\r\\n]*)','i')); return m?ent(m[1].trim()):''};
   const dt=s=>/^\d{8}/.test(s)?`${s.slice(0,4)}-${s.slice(4,6)}-${s.slice(6,8)}`:'';
   const num=s=>{s=String(s||'').trim().replace(/\s/g,''); if(/,\d{1,2}$/.test(s)) s=s.replace(/\./g,'').replace(',','.'); const v=+s; return isFinite(v)?v:NaN};
-  const T=[...txt.matchAll(/<STMTTRN>([\s\S]*?)(?=<\/STMTTRN>|<STMTTRN>|<\/BANKTRANLIST>)/gi)].map((m,i)=>{const b=m[1], v=num(tag(b,'TRNAMT')), data=dt(tag(b,'DTPOSTED'));
+  const T0=[...txt.matchAll(/<STMTTRN>([\s\S]*?)(?=<\/STMTTRN>|<STMTTRN>|<\/BANKTRANLIST>)/gi)].map((m,i)=>{const b=m[1], v=num(tag(b,'TRNAMT')), data=dt(tag(b,'DTPOSTED'));
     const desc=[tag(b,'NAME'),tag(b,'MEMO')].filter((x,k,a)=>x&&a.indexOf(x)===k).join(' · ').replace(/\s+/g,' ')||tag(b,'TRNTYPE');
-    const id=tag(b,'FITID')||`${data}|${v}|${desc}|${i}`; return {k:`${id}|${data}|${Math.round(v*100)}`,data,valor:Math.round(Math.abs(v)*100)/100,tipo:v<0?'P':'R',desc}}).filter(t=>t.data&&t.valor>0&&!/^\s*(saldo|s\s*a\s*l\s*d\s*o)\b/i.test(t.desc));
+    const id=tag(b,'FITID')||`${data}|${v}|${desc}|${i}`; return {k:`${id}|${data}|${Math.round(v*100)}`,data,valor:Math.round(Math.abs(v)*100)/100,tipo:v<0?'P':'R',desc,v}}).filter(t=>t.data&&isFinite(t.v));
+  /* Itaú (08/12/2026): as linhas "SALDO PARCIAL" / "SALDO FINAL" não são lançamentos, são o saldo da conta naquele dia (negativo = limite).
+     Viram pontos de conferência e dão o saldo de antes do extrato, para começar a conta no início do ano. */
+  const eSaldo=t=>/^\s*(saldo|s\s*a\s*l\s*d\s*o)\b/i.test(t.desc), PT=T0.filter(eSaldo).map(t=>({data:t.data,valor:Math.round(t.v*100)/100})), T=T0.filter(t=>!eSaldo(t)&&t.valor>0);
+  let ab=null; const i0=T0.findIndex(eSaldo); if(i0>=0&&T.length){const mov=T0.slice(0,i0).filter(t=>!eSaldo(t)&&t.valor>0).reduce((a,t)=>a+t.v,0); ab={data:T.map(t=>t.data).sort()[0],valor:Math.round((PT[0].valor-mov)*100)/100}}
   const lb=txt.match(/<LEDGERBAL>([\s\S]*?)(?:<\/LEDGERBAL>|<AVAILBAL>|<\/STMTRS>|$)/i), bs=lb?tag(lb[1],'BALAMT'):'', cent=/^-?\d+$/.test(bs)&&/<TRNAMT>\s*-?\d+[.,]\d{2}\b/i.test(txt), sv=lb?num(bs)/(cent?100:1):NaN;
-  return {banco:tag(txt,'BANKID'),conta:tag(txt,'ACCTID'),T,saldo:isFinite(sv)?sv:null,saldoEm:lb?dt(tag(lb[1],'DTASOF')):'',cent,ini:dt(tag(txt,'DTSTART')),fim:dt(tag(txt,'DTEND'))}}
+  return {banco:tag(txt,'BANKID'),conta:tag(txt,'ACCTID'),T,saldo:isFinite(sv)?sv:null,saldoEm:lb?dt(tag(lb[1],'DTASOF')):'',cent,ini:dt(tag(txt,'DTSTART')),fim:dt(tag(txt,'DTEND')),pts:PT,abertura:ab}}
 async function finLerArquivo(f){const buf=await f.arrayBuffer(), cab=new TextDecoder('latin1').decode(buf.slice(0,600));
   if(/CHARSET:\s*1252|ENCODING="?(USASCII|windows-1252|ISO-8859-1)/i.test(cab)) return new TextDecoder('windows-1252').decode(buf);
   const u=new TextDecoder('utf-8').decode(buf); return u.includes('�')?new TextDecoder('windows-1252').decode(buf):u}
@@ -6524,31 +6528,37 @@ async function finBancos(box){await finDados(true); let pg,cf,semConta; try{[pg,
     <p class="hint" style="margin:6px 0 0">Importar o mesmo extrato de novo não duplica nada: as linhas já importadas são puladas.</p></div>
    ${semConta.length?`<p class="warn">⚠️ ${semConta.length>=500?'500+':semConta.length} baixa(s) dos últimos 60 dias estão sem conta bancária e por isso não entram em nenhum saldo. A importação do extrato liga essas baixas à conta certa sozinha.</p>`:''}
    <div class="dgrid" style="margin-top:12px">${C.map(card).join('')||'<p class="hint">Nenhuma conta ativa. Cadastre em Configurar › Contas bancárias.</p>'}</div>
-   <input type="file" id="bofxf" accept=".ofx,.OFX,application/x-ofx,text/plain" style="display:none">`;
+   <input type="file" id="bofxf" accept=".ofx,.OFX,application/x-ofx,text/plain" multiple style="display:none">`;
   let alvo=null; const inp=box.querySelector('#bofxf');
   box.onclick=async e=>{const o=e.target.closest('[data-bofx]'); if(o){alvo=+o.dataset.bofx; inp.value=''; inp.click(); return}
     const s=e.target.closest('[data-bsal]'); if(s){const c=C.find(x=>x.id==s.dataset.bsal); const fv=await formulario('Conferir saldo · '+c.nome,[{k:'v',l:'Saldo que aparece no banco (R$)',mode:'decimal',req:true,ph:'ex.: 12.430,55'},{k:'d',l:'Data do saldo (fim do dia)',type:'date',val:h,req:true}],'Conferir'); if(!fv) return;
       const v=lerNumBR(fv.v); if(!isFinite(v)) return toast('Valor inválido'); await finConferirSaldo(c,v,fv.d||h); return finView()}};
-  inp.onchange=async()=>{const f=inp.files[0]; if(!f) return; let o; try{o=finLerOFX(await finLerArquivo(f))}catch(err){return toast('Não consegui ler o arquivo: '+err.message)}
-    if(!o.T.length&&o.saldo===null) return toast('Esse arquivo não parece um extrato OFX. Exporte o extrato em OFX no banco.');
-    await finImportarOFX(o,C.find(x=>x.id===alvo)); finView()}}
+  inp.onchange=async()=>{const fs=[...inp.files]; if(!fs.length) return; const O=[];
+    for(const f of fs){try{const o=finLerOFX(await finLerArquivo(f)); if(!o.T.length&&o.saldo===null){toast(`${f.name}: não parece um extrato OFX`); continue} O.push(o)}catch(err){toast(`${f.name}: não consegui ler (${err.message})`)}}
+    /* vários meses de uma vez: importa do mais antigo para o mais novo */
+    O.sort((a,b)=>((a.T[0]||{}).data||a.ini||'')<((b.T[0]||{}).data||b.ini||'')?-1:1);
+    for(const [i,o] of O.entries()){if(O.length>1) toast(`Extrato ${i+1} de ${O.length}`); const r=await finImportarOFX(o,C.find(x=>x.id===alvo),{n:i+1,de:O.length}); if(r==='parar') break}
+    finView()}}
 
 /* Compara o saldo do banco com o do sistema numa data e guarda a conferência; se não bater, explica e oferece usar o saldo do banco como novo ponto de partida. */
-async function finConferirSaldo(c,banco,data,extra){const pg=await finPagos(), semC=pg.filter(l=>!l.conta_id&&l.pago_em>=c.data_saldo&&l.pago_em<=data).length, sis=Math.round(finSaldoConta(c,pg,data)*100)/100, dif=Math.round((banco-sis)*100)/100;
+async function finConferirSaldo(c,banco,data,extra,op={}){const ab=op.abertura;const pg=await finPagos(), semC=pg.filter(l=>!l.conta_id&&l.pago_em>=c.data_saldo&&l.pago_em<=data).length, sis=Math.round(finSaldoConta(c,pg,data)*100)/100, dif=Math.round((banco-sis)*100)/100;
   await finCfgSet('saldo:'+c.id,{data,banco,sistema:sis,em:new Date().toISOString()}).catch(()=>{});
   return new Promise(res=>{const ov=document.createElement('div'); ov.className='ov'; const ok=Math.abs(dif)<0.01;
     ov.innerHTML=`<div class="sh grid" style="max-width:520px"><div class="sec" style="margin:0;font-size:20px">${ok?'✅ Saldo bateu':'⚠️ Saldo não bateu'} · ${esc(c.nome)}</div>${extra||''}
      <table class="t"><tr><td>Banco em ${dbr(data)}</td><td class="n"><b>${brl(banco)}</b></td></tr><tr><td>Sistema em ${dbr(data)}</td><td class="n"><b>${brl(sis)}</b></td></tr><tr><td>Diferença</td><td class="n"><b class="${ok?'ok':'bad'}">${brl(dif)}</b></td></tr></table>
      ${ok?'<p class="hint">Tudo certo: o que está lançado é o que está no banco.</p>':`<p>${dif>0?`O banco tem <b>${brl(dif)} a mais</b>: falta lançar entrada(s) ou sobrou alguma saída dada como paga que ainda não saiu.`:`O banco tem <b>${brl(-dif)} a menos</b>: falta lançar saída(s) (tarifa, débito automático, Pix) ou alguma entrada foi dada como recebida e não caiu.`} Importar o extrato OFX acha a diferença linha a linha.</p>${semC>20?`<p class="warn">${semC} baixas desde ${dbr(c.data_saldo)} estão sem conta bancária (vieram da planilha / Conta Azul) e não entram neste saldo. No começo do controle, o caminho é usar o saldo do banco como ponto de partida.</p>`:''}
       <p class="hint">Se os lançamentos antigos desta conta não importam (começo do controle), use o saldo do banco como novo ponto de partida: o sistema passa a contar a partir de ${dbr(finDia(data,1))}.</p>`}
-     <div class="row" style="justify-content:flex-end;gap:8px">${ok?'':`<button class="btn ghost" data-bpp>Usar ${brl(banco)} como ponto de partida</button>`}<button class="btn" data-bok>OK</button></div></div>`;
+     ${!ok&&ab?`<p class="hint">Importando o ano todo? Comece a conta no saldo de antes deste extrato: <b>${brl(ab.valor)}</b> no começo de ${dbr(ab.data)}. Depois importe os meses seguintes em ordem; cada um mostra se bateu.</p>`:''}
+     <div class="row" style="justify-content:flex-end;gap:8px;flex-wrap:wrap">${!ok&&ab?`<button class="btn ghost" data-bab>Começar a conta em ${dbr(ab.data)} com ${brl(ab.valor)}</button>`:''}${ok?'':`<button class="btn ghost" data-bpp>Usar ${brl(banco)} como ponto de partida</button>`}<button class="btn" data-bok>OK</button></div></div>`;
     document.body.appendChild(ov); const fim=()=>{ov.remove(); res()};
     ov.onclick=async e=>{if(e.target===ov||e.target.closest('[data-bok]')) return fim();
+      if(e.target.closest('[data-bab]')){if(!confirm(`O saldo de ${c.nome} passa a começar em ${brl(ab.valor)} no início de ${dbr(ab.data)} (saldo de antes do extrato). Confirmar?`)) return;
+        try{await api(`${FT()}fin_contas?id=eq.${c.id}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({saldo_inicial:ab.valor,data_saldo:ab.data})}); c.saldo_inicial=ab.valor; c.data_saldo=ab.data; ov.remove(); await finConferirSaldo(c,banco,data,'<p class="ok" style="margin:0">Ponto de partida ajustado para o início do extrato.</p>'); res()}catch(err){toast('Erro: '+err.message)} return}
       if(e.target.closest('[data-bpp]')){if(!confirm(`O saldo de ${c.nome} passa a começar em ${brl(banco)} no fim de ${dbr(data)}.\nBaixas até ${dbr(data)} deixam de mexer no saldo (continuam no DRE e nos relatórios). Confirmar?`)) return;
         try{await api(`${FT()}fin_contas?id=eq.${c.id}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({saldo_inicial:banco,data_saldo:finDia(data,1)})}); await finCfgSet('saldo:'+c.id,{data,banco,sistema:banco,em:new Date().toISOString()}).catch(()=>{}); toast('Ponto de partida atualizado'); fim()}catch(err){toast('Erro: '+err.message)}}}})}
 
 /* Importa o extrato: liga cada linha ao que já está lançado (baixado ou em aberto) e sugere categoria para o que é novo. */
-async function finImportarOFX(o,c0){const C=FIN.contas.filter(c=>c.ativa), ac=finDig(o.conta).replace(/^0+/,'');
+async function finImportarOFX(o,c0,lote){const C=FIN.contas.filter(c=>c.ativa), ac=finDig(o.conta).replace(/^0+/,'');
   const det=ac.length>=4?C.find(c=>{const d=finDig(c.banco)+'|'+finDig(c.nome), cb=finDig(c.banco).replace(/^0+/,''); return d.includes(ac)||d.includes(ac.slice(0,-1))||(cb.length>=5&&(ac.includes(cb)||ac.includes(cb.slice(0,-1))))}):null; let c=det||c0;
   if(det&&c0&&det.id!==c0.id&&!confirm(`Este extrato é da conta ${o.conta}, que parece ser "${det.nome}", e não "${c0.nome}".\n\nOK = importar em "${det.nome}"\nCancelar = importar em "${c0.nome}" mesmo`)) c=c0;
   if(!c) return toast('Escolha a conta');
@@ -6557,7 +6567,7 @@ async function finImportarOFX(o,c0){const C=FIN.contas.filter(c=>c.ativa), ac=fi
   let P,A; try{[P,A]=await Promise.all([apiAll(`${FT()}fin_lancamentos?select=*&status=eq.pago&pago_em=gte.${finDia(d0,-4)}&pago_em=lte.${finDia(d1,4)}`),apiAll(`${FT()}fin_lancamentos?select=*&status=eq.aberto&vencimento=gte.${finDia(d0,-45)}&vencimento=lte.${finDia(d1,20)}`)])}catch(e){return toast('Erro: '+e.message)}
   A=A.filter(l=>!(l.tipo==='R'&&l.categoria==='comissao'&&l.nfe_id)); const usados=new Set(), eq=(a,b)=>Math.abs((+a||0)-b)<0.005;
   const R=[]; for(const t of T){if(ja.has(t.k)){R.push({t,a:'imp'}); continue}
-    const p=P.filter(l=>!usados.has(l.id)&&l.tipo===t.tipo&&eq(l.valor_pago??l.valor,t.valor)&&finDDias(l.pago_em,t.data)<=3&&(!l.conta_id||l.conta_id===c.id)).sort((x,y)=>finDDias(x.pago_em,t.data)-finDDias(y.pago_em,t.data)||(x.conta_id?-1:1))[0];
+    const p=P.filter(l=>!usados.has(l.id)&&l.tipo===t.tipo&&eq(l.valor_pago??l.valor,t.valor)&&finDDias(l.pago_em,t.data)<=7&&(!l.conta_id||l.conta_id===c.id)).sort((x,y)=>finDDias(x.pago_em,t.data)-finDDias(y.pago_em,t.data)||(x.conta_id?-1:1))[0];
     if(p){usados.add(p.id); R.push({t,a:'ja',l:p}); continue}
     const q=A.filter(l=>!usados.has(l.id)&&l.tipo===t.tipo&&eq(l.valor,t.valor)&&finDDias(l.vencimento,t.data)<=(l.tipo==='R'?45:10)).sort((x,y)=>finDDias(x.vencimento,t.data)-finDDias(y.vencimento,t.data))[0];
     if(q){usados.add(q.id); R.push({t,a:'baixa',l:q}); continue}
@@ -6566,7 +6576,7 @@ async function finImportarOFX(o,c0){const C=FIN.contas.filter(c=>c.ativa), ac=fi
   const vis=R.filter(r=>r.a!=='imp'), n=k=>vis.filter(r=>r.a===k).length, catSel=r=>`<select data-bcat style="max-width:220px"><option value="">— escolha —</option>${FIN.cats.filter(x=>x.ativa&&x.tipo===r.t.tipo).map(x=>`<option value="${x.id}"${x.id===r.cat?' selected':''}>${esc(x.nome)}</option>`).join('')}</select>`;
   const sit=r=>r.a==='ja'?`<span class="ok">✓ já estava baixado</span><br><span class="hint">${esc(r.l.descricao)}${r.l.conta_id?'':' · liga à conta'}</span>`:r.a==='baixa'?`<span style="color:#1971c2">🔗 dá baixa em</span><br><span class="hint">${esc(r.l.descricao)} · venc. ${dbr(r.l.vencimento)}</span>`:`<b>🆕 novo</b> ${catSel(r)}`;
   return new Promise(res=>{const ov=document.createElement('div'); ov.className='ov';
-    ov.innerHTML=`<div class="sh grid" style="max-width:980px;width:96vw"><div class="sec" style="margin:0;font-size:20px">📄 Extrato · ${esc(c.nome)}</div>
+    ov.innerHTML=`<div class="sh grid" style="max-width:980px;width:96vw"><div class="sec" style="margin:0;font-size:20px">📄 Extrato · ${esc(c.nome)}${lote&&lote.de>1?` <span class="tag">${lote.n} de ${lote.de}</span>`:''}</div>
      <p style="margin:0">${dbr(d0)} a ${dbr(d1)} · <b>${vis.length}</b> linha(s) para conferir${R.length>vis.length?` · <span class="hint">${R.length-vis.length} já importada(s) antes, puladas</span>`:''}</p>
      <div class="row" style="gap:6px;flex-wrap:wrap"><span class="tag ok">✓ ${n('ja')} já baixadas</span><span class="tag" style="background:#1971c2;color:#fff">🔗 ${n('baixa')} vão dar baixa</span><span class="tag" style="background:var(--warn);color:#000">🆕 ${n('novo')} novas</span></div>
      ${vis.length?`<div style="max-height:58vh;overflow:auto"><table class="t"><tr><th>Lançar</th><th>Data</th><th>No extrato</th><th class="n">Valor</th><th>O que acontece</th></tr>
@@ -6574,7 +6584,7 @@ async function finImportarOFX(o,c0){const C=FIN.contas.filter(c=>c.ativa), ac=fi
       <p class="hint" style="margin:0">Desmarque o que não deve virar lançamento (ex.: aplicação e resgate automático). Linha desmarcada não é perguntada de novo. Linha nova sem categoria fica para a próxima importação.</p>`:'<p class="hint">Nada novo neste extrato.</p>'}
      <div class="row" style="justify-content:flex-end;gap:8px"><button class="btn ghost" data-bx>Cancelar</button><button class="btn" data-bgo>${vis.length?'Confirmar importação':'Ver o saldo'}</button></div></div>`;
     document.body.appendChild(ov); const fim=()=>{ov.remove(); res()};
-    ov.onclick=async e=>{if(e.target===ov||e.target.closest('[data-bx]')) return fim(); const go=e.target.closest('[data-bgo]'); if(!go) return; go.disabled=true; go.textContent='Importando…';
+    ov.onclick=async e=>{if(e.target===ov||e.target.closest('[data-bx]')){ov.remove(); return res(lote&&lote.de>1&&lote.n<lote.de&&confirm('Parar aqui e não importar os próximos extratos?')?'parar':undefined)} const go=e.target.closest('[data-bgo]'); if(!go) return; go.disabled=true; go.textContent='Importando…';
       let nb=0,nn=0,nl=0,pul=0; const novos=[...ja];
       try{for(const tr of ov.querySelectorAll('[data-bi]')){const r=R[+tr.dataset.bi], t=r.t, on=tr.querySelector('[data-bck]').checked;
           if(!on){novos.push(t.k); continue}
@@ -6584,7 +6594,9 @@ async function finImportarOFX(o,c0){const C=FIN.contas.filter(c=>c.ativa), ac=fi
           await api(FT()+'fin_lancamentos',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify([{tipo:t.tipo,descricao:(tr.querySelector('[data-bds]').value.trim()||t.desc).slice(0,200),categoria:cat,valor:t.valor,vencimento:t.data,competencia:t.data.slice(0,8)+'01',status:'pago',valor_pago:t.valor,pago_em:t.data,conta_id:c.id,obs:`Importado do extrato ${c.nome} em ${dbr(hoje())}.`}])}); nn++; novos.push(t.k)}
         await finCfgSet('ofx:'+c.id,{ids:[...new Set(novos)].slice(-4000)})}catch(err){toast('Erro: '+err.message); go.disabled=false; go.textContent='Tentar de novo'; return}
       ov.remove(); const ex=`<p style="margin:0">Importado: <b>${nb}</b> baixa(s), <b>${nn}</b> lançamento(s) novo(s)${nl?`, ${nl} baixa(s) ligada(s) à conta`:''}.${pul?` <span class="warn">${pul} linha(s) sem categoria ficaram para a próxima importação.</span>`:''}</p>`;
-      if(o.saldo!==null) await finConferirSaldo(c,o.saldo,o.saldoEm&&o.saldoEm>=d1?o.saldoEm:d1,ex+(o.cent?'<p class="hint" style="margin:0">O arquivo do banco traz o saldo sem a vírgula; o sistema leu como '+brl(o.saldo)+'. Confira com o app do banco.</p>':'')); else toast(`Importado: ${nb} baixas, ${nn} novos`); res()}})}
+      const pf=o.pts.length?o.pts[o.pts.length-1]:null;
+      if(pf) await finConferirSaldo(c,pf.valor,pf.data,ex+`<p class="hint" style="margin:0">Saldo do banco no fim do extrato (linha "SALDO" do arquivo).</p>`,{abertura:o.abertura});
+      else if(o.saldo!==null) await finConferirSaldo(c,o.saldo,o.saldoEm&&o.saldoEm>=d1?o.saldoEm:d1,ex+(o.cent?'<p class="hint" style="margin:0">O arquivo do banco traz o saldo sem a vírgula; o sistema leu como '+brl(o.saldo)+'. Confira com o app do banco.</p>':'')); else toast(`Importado: ${nb} baixas, ${nn} novos`); res()}})}
 
 /* ---------- recibos (pedido do Victor 03/11/2026): o financeiro preenche, o Sistema gera o PDF no padrão do orçamento. Guardados em fin_config, chave 'recibo:000001' (sem tabela nova) ---------- */
 const REC_CFG0={razao:'Chamae Representações Comerciais',cnpj:'18.308.187/0001-50',end:'',cidade:'',tel:'(16) 99793-7802',email:'victor.crepaldi@chamae.com.br',ass:'',ass_doc:''};

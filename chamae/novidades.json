@@ -1,6 +1,7 @@
 {
  "_como_usar": "Mais nova primeiro. id = AAAAMMDD + nn (maior = mais novo). tipo: novo | correcao. gestor:true = só gestor vê. Toda mudança publicada no Sistema ganha uma linha aqui.",
  "itens": [
+  {"data":"2026-12-08","titulo":"Vendas: kit e nosso já vêm da proposta","texto":"Nas vendas sem \"Como pagou\", aparece a divisão da proposta (kit e nosso) e dois botões: 📦 Kit direto ou 💰 Tudo nosso. Um clique e está lançado; no Tudo nosso, o kit entra no A pagar como já pago na data da venda.","gestor":true},
   {"data":"2026-12-08","titulo":"Financeiro: lançar conta que já está paga","texto":"Ao lançar uma conta nova, marque \"Já está pago\" e ela entra baixada na data do vencimento. O kit de uma venda \"Tudo para a Chama Solar\" já vem com a data da venda.","gestor":true},
  {"id":"2026120807","data":"2026-12-08","gestor":true,"titulo":"🏦 Financiamento pela Belenus","texto":"Novo jeito de pagamento nas vendas: Financiamento pela Belenus (BelCred / Santander). O banco paga a Belenus, e a venda passa a esperar só o repasse da NF de promoção de vendas."},
  {"id":"2026120806","data":"2026-12-08","gestor":true,"titulo":"☀️ Repasse da Belenus","texto":"Em Como pagou (kit direto ao fornecedor) há o campo Repasse do fornecedor: o valor que a Belenus devolve contra NF de serviço de promoção de vendas entra no que a venda tem a receber, e o Combinar já sugere a linha do repasse."},

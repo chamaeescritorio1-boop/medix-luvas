@@ -1,6 +1,7 @@
 {
  "_como_usar": "Mais nova primeiro. id = AAAAMMDD + nn (maior = mais novo). tipo: novo | correcao. gestor:true = só gestor vê. Toda mudança publicada no Sistema ganha uma linha aqui.",
  "itens": [
+  {"id":"2026120801","data":"2026-12-08","tipo":"correcao","titulo":"Total do pedido sem IPI","texto":"No detalhe do pedido/orçamento e na lista de Pedidos o valor em destaque agora é sem IPI (o que conta nas metas e comissão). O IPI e o total da nota com IPI aparecem logo abaixo; PDF e e-mail seguem com o total da nota."},
  {"id":"2026120303","data":"2026-12-03","tipo":"correcao","titulo":"🎯 Marluvas: preços batendo centavo a centavo com a planilha","texto":"As tabelas da Marluvas agora guardam o preço exato da planilha v7 (4 casas) e o Sistema arredonda só no final, como a fábrica. Ex.: 700302 na tabela 10% + 3% de desconto geral, prazo 60 = R$ 51,52."},
  {"id":"2026120302","data":"2026-12-03","tipo":"correcao","titulo":"🏷 Marluvas: desconto geral soma com o da tabela","texto":"Na Marluvas, o desconto geral do orçamento agora soma ao desconto da tabela, igual à planilha da fábrica: tabela 10% + 3% = 13% (antes calculava 10% e depois 3% em cima, dando 12,7%)."},
  {"id":"2026120301","data":"2026-12-03","titulo":"💲 Marluvas: preço já com o encargo do prazo do cliente","texto":"Ao escolher o cliente no catálogo da Marluvas (e no orçamento), além da tabela dele já vem o prazo que ele costuma comprar, com o encargo dentro do preço. Antes, se você trocava de cliente, ficava o prazo do cliente anterior."},

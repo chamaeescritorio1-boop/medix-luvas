@@ -827,7 +827,7 @@ const EQ_W={palm:4,cond:10,tipo:30,mat:25,acabc:14,bico:18,fech:12,cano:10,elet:
 const EQ_TRAVA={cond:1,desc:1,bico:1,elet:1,perf:1,meta:1,corte:1,impac:1,uso:1};
 const EQ_RISCO_TRAVA=['QUIM','BIO','CALOR','FRIO','ELET'];
 function eqCmp(q,a){let s=0,mx=0; const lin=[];
-  for(const k in q){const v=q[k]; const w=EQ_W[k]; if(!w||v==null||(Array.isArray(v)&&!v.length)) continue; if(k==='po'&&q.desc==='REUT') continue; const b=a[k]; let st;
+  for(const k in q){const v=q[k]; const w=EQ_W[k]; if(!w||v==null||(Array.isArray(v)&&!v.length)||(k==='palm'&&eqGrupo(q.tipo)==='C'&&eqGrupo(a.tipo)==='C')) continue; /* 07/12: palmilha do calçado é comparada no bloco de homologação (linha saía 2 vezes) */ if(k==='po'&&q.desc==='REUT') continue; const b=a[k]; let st;
     if(['elet','meta','perf','imp','corte','impac','cond'].includes(k)){if(!v) continue; mx+=w; st=b?'ok':'dif'; s+=b?w:0}
     else if(Array.isArray(v)){mx+=w; const B=Array.isArray(b)?b:(b?[b]:[]); if(!B.length){s+=k==='mat'?0:w*.3; st='?'} else {const Bm=k==='mat'?B.filter(x=>x!=='ACO'||v.includes('ACO')):B; /* fio de aço a mais = reforço de corte, não muda o material */ const h=v.filter(x=>Bm.includes(x)).length, u=new Set([...v,...Bm]).size; let j=h/u; if(k==='cor'&&h) j=1; if(k==='mat'&&!h&&v.some(x=>x==='VAQUETA'||x==='RASPA')&&B.some(x=>x==='VAQUETA'||x==='RASPA')) j=.5; /* raspa x vaqueta: os dois são couro */ if(k==='risco') j=h/v.length; s+=w*j; st=j>.99?'ok':(h||j>0)?'parcial':'dif'}}
     else if(k==='comp'){mx+=w; if(b==null){s+=w*.3; st='?'} else {const dd=Math.abs(v-b), x=dd<=5?1:dd<=12?.5:0; s+=w*x; st=x===1?'ok':x?'parcial':'dif'}}

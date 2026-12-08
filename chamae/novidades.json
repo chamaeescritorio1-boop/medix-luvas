@@ -1,6 +1,7 @@
 {
  "_como_usar": "Mais nova primeiro. id = AAAAMMDD + nn (maior = mais novo). tipo: novo | correcao. gestor:true = só gestor vê. Toda mudança publicada no Sistema ganha uma linha aqui.",
  "itens": [
+ {"id":"2026120806","data":"2026-12-08","gestor":true,"titulo":"☀️ Repasse da Belenus","texto":"Em Como pagou (kit direto ao fornecedor) há o campo Repasse do fornecedor: o valor que a Belenus devolve contra NF de serviço de promoção de vendas entra no que a venda tem a receber, e o Combinar já sugere a linha do repasse."},
  {"id":"2026120805","data":"2026-12-08","gestor":true,"titulo":"☀️ Combinar: já recebido","texto":"No Combinar das vendas da Chama Solar, cada parcela tem a opção ✅ já recebi nesta data (vem marcada para datas passadas) e a conta em que caiu: a venda antiga entra direto como recebida."},
  {"id":"2026120804","data":"2026-12-08","gestor":true,"titulo":"☀️ Extrato ligado às vendas","texto":"Na Chama Solar, cada linha nova do extrato tem o campo Cliente / venda: o recebimento já fica ligado à venda (o sistema sugere pelo nome no Pix) e a venda passa a mostrar o recebido."},
  {"id":"2026120803","data":"2026-12-08","gestor":true,"titulo":"🏦 Extrato: entradas e folha","texto":"Na importação do extrato, entradas (Cielo, cobrança, transferências entre as empresas, aplicação automática, rendimentos) já vêm com categoria; salários pagos separados no banco são ligados ao total já lançado; e o sistema avisa antes de deixar linhas sem categoria de fora."},

@@ -1,6 +1,7 @@
 {
  "_como_usar": "Mais nova primeiro. id = AAAAMMDD + nn (maior = mais novo). tipo: novo | correcao. gestor:true = só gestor vê. Toda mudança publicada no Sistema ganha uma linha aqui.",
  "itens": [
+ {"id":"2026120804","data":"2026-12-08","gestor":true,"titulo":"☀️ Extrato ligado às vendas","texto":"Na Chama Solar, cada linha nova do extrato tem o campo Cliente / venda: o recebimento já fica ligado à venda (o sistema sugere pelo nome no Pix) e a venda passa a mostrar o recebido."},
  {"id":"2026120803","data":"2026-12-08","gestor":true,"titulo":"🏦 Extrato: entradas e folha","texto":"Na importação do extrato, entradas (Cielo, cobrança, transferências entre as empresas, aplicação automática, rendimentos) já vêm com categoria; salários pagos separados no banco são ligados ao total já lançado; e o sistema avisa antes de deixar linhas sem categoria de fora."},
  {"id":"2026120802","data":"2026-12-08","gestor":true,"titulo":"🏦 Bancos: mês a mês","texto":"Cada conta mostra os 12 meses do ano: ✓ importado e bateu, ⚠ não bateu, • importado sem conferir, ? falta importar, e diz qual é o próximo mês a importar."},
  {"id":"2026120801","data":"2026-12-08","gestor":true,"titulo":"🏦 Bancos: importar o ano todo","texto":"Dá para escolher vários extratos OFX de uma vez (um por mês): o sistema importa do mais antigo para o mais novo, confere cada mês pelo SALDO FINAL do extrato do Itaú e oferece começar a conta no saldo de antes do primeiro extrato."},

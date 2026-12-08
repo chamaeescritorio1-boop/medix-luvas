@@ -6513,12 +6513,26 @@ async function finLerArquivo(f){const buf=await f.arrayBuffer(), cab=new TextDec
   if(/CHARSET:\s*1252|ENCODING="?(USASCII|windows-1252|ISO-8859-1)/i.test(cab)) return new TextDecoder('windows-1252').decode(buf);
   const u=new TextDecoder('utf-8').decode(buf); return u.includes('�')?new TextDecoder('windows-1252').decode(buf):u}
 
-async function finBancos(box){await finDados(true); let pg,cf,semConta; try{[pg,cf,semConta]=await Promise.all([finPagos(),api(FT()+'fin_config?select=chave,valor&chave=like.saldo:*').catch(()=>[]),api(FT()+'fin_lancamentos?select=id&status=eq.pago&conta_id=is.null&pago_em=gte.'+maisDias(-60)+'&limit=500').catch(()=>[])])}catch(e){box.innerHTML=`<p class="warn">Não consegui abrir: ${esc(e.message)}</p>`; return}
-  if(!box.isConnected) return; const C=FIN.contas.filter(c=>c.ativa), conf=Object.fromEntries(cf.map(x=>[x.chave.slice(6),x.valor])), h=hoje();
+/* Conferências guardadas por mês (08/12/2026): o cartão do banco mostra, mês a mês, o que já foi importado e se bateu. */
+async function finSalvaConf(c,data,banco,sistema){const a=(await finCfgGet('saldo:'+c.id))||{}; const hist={...(a.hist||{}),[data.slice(0,7)]:{data,banco,sistema}};
+  return finCfgSet('saldo:'+c.id,{data,banco,sistema,em:new Date().toISOString(),hist}).catch(()=>{})}
+const FMES3=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+function finMesesConta(c,ox,u,ano){const imp={}; ((ox||{}).ids||[]).forEach(k=>{const p=String(k).split('|'), d=p[p.length-2]||''; if(/^\d{4}-\d{2}/.test(d)){const m=d.slice(0,7); imp[m]=(imp[m]||0)+1}});
+  const hist={...((u||{}).hist||{})}; if(u&&u.data&&!hist[u.data.slice(0,7)]) hist[u.data.slice(0,7)]=u;
+  const hm=hoje().slice(0,7), ini=String(c.data_saldo||'').slice(0,7); let prox=null;
+  const M=FMES3.map((n,i)=>{const m=`${ano}-${String(i+1).padStart(2,'0')}`, h=hist[m], ok=h&&Math.abs(h.banco-h.sistema)<0.01;
+    let st, tt; if(m>hm){st='fut'; tt='mês ainda não chegou'} else if(imp[m]){st=h?(ok?'ok':'dif'):'imp'; tt=`${imp[m]} linha(s) do extrato importadas`+(h?` · conferido em ${dbr(h.data)}: ${ok?'bateu':'diferença '+brl(h.banco-h.sistema)}`:' · saldo ainda não conferido')} else if(h){st=ok?'ok':'dif'; tt=`saldo conferido em ${dbr(h.data)}: ${ok?'bateu':'diferença '+brl(h.banco-h.sistema)}`} else if(ini&&m<ini){st='antes'; tt='antes do ponto de partida da conta'} else {st='falta'; tt='extrato deste mês ainda não importado'; if(!prox) prox=m}
+    return {m,n,st,tt}});
+  return {M,prox}}
+async function finBancos(box){await finDados(true); let pg,cf,semConta; try{[pg,cf,semConta]=await Promise.all([finPagos(),api(FT()+'fin_config?select=chave,valor&or=(chave.like.saldo:*,chave.like.ofx:*)').catch(()=>[]),api(FT()+'fin_lancamentos?select=id&status=eq.pago&conta_id=is.null&pago_em=gte.'+maisDias(-60)+'&limit=500').catch(()=>[])])}catch(e){box.innerHTML=`<p class="warn">Não consegui abrir: ${esc(e.message)}</p>`; return}
+  if(!box.isConnected) return; const C=FIN.contas.filter(c=>c.ativa), conf=Object.fromEntries(cf.filter(x=>x.chave.startsWith('saldo:')).map(x=>[x.chave.slice(6),x.valor])), ofx=Object.fromEntries(cf.filter(x=>x.chave.startsWith('ofx:')).map(x=>[x.chave.slice(4),x.valor])), h=hoje(); FST.bano=FST.bano||+h.slice(0,4);
+  const COR={ok:['#2b8a3e','#fff','✓'],dif:['#e03131','#fff','⚠'],imp:['#1971c2','#fff','•'],falta:['#f59f00','#000','?'],antes:['transparent','var(--muted)','·'],fut:['transparent','var(--muted)','']};
   const card=c=>{const s=finSaldoConta(c,pg), u=conf[c.id], dif=u?u.banco-u.sistema:null;
     return `<div class="card"><div class="row" style="justify-content:space-between;gap:8px"><b style="font-size:17px">🏦 ${esc(c.nome)}</b><span class="hint">${esc(c.banco||'')}</span></div>
      <div class="row" style="justify-content:space-between;margin:10px 0 4px"><span>Saldo no sistema hoje</span><b style="font-size:22px" class="${s<0?'bad':''}">${brl(s)}</b></div>
      <p class="hint" style="margin:0">Ponto de partida: ${brl(c.saldo_inicial)} em ${dbr(c.data_saldo)}, mais as baixas desta conta.</p>
+     ${(()=>{const {M,prox}=finMesesConta(c,ofx[c.id],u,FST.bano); return `<div style="margin:10px 0 2px"><div class="hint" style="margin-bottom:4px">Extratos de ${FST.bano} mês a mês</div><div style="display:grid;grid-template-columns:repeat(12,1fr);gap:3px">${M.map(x=>{const [bg,fg,ic]=COR[x.st]; return `<div title="${esc(x.n+'/'+FST.bano+': '+x.tt)}" style="text-align:center;border-radius:6px;padding:3px 0;font-size:11px;line-height:1.25;background:${bg};color:${fg};border:1px solid ${x.st==='fut'||x.st==='antes'?'var(--line)':bg};opacity:${x.st==='fut'?.45:1}">${x.n}<br><b>${ic||'&nbsp;'}</b></div>`}).join('')}</div>
+       <p style="margin:6px 0 0">${prox?`👉 Próximo a importar: <b>${MESES[+prox.slice(5)-1]} de ${prox.slice(0,4)}</b>`:'<span class="ok">✅ Todos os meses até hoje já têm extrato ou conferência</span>'}</p></div>`})()}
      ${u?`<p style="margin:8px 0 0">Última conferência ${dbr(u.data)}: banco ${brl(u.banco)} · sistema ${brl(u.sistema)} · ${Math.abs(dif)<0.01?'<b class="ok">✅ bateu</b>':`<b class="bad">diferença ${brl(dif)}</b>`}${u.data!==h?` <span class="hint">(${Math.round(finDDias(h,u.data))} dia(s) atrás)</span>`:''}</p>`:'<p class="warn" style="margin:8px 0 0">Ainda não conferido com o banco.</p>'}
      <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap"><button class="btn sm" data-bofx="${c.id}">📄 Importar extrato (OFX)</button><button class="btn sm ghost" data-bsal="${c.id}">✍️ Conferir saldo de hoje</button></div></div>`};
   box.innerHTML=`<div class="card" style="background:var(--surface2)"><b>Como manter o saldo em dia (5 minutos por dia)</b>
@@ -6527,10 +6541,12 @@ async function finBancos(box){await finDados(true); let pg,cf,semConta; try{[pg,
     <li>No fim, ele compara o saldo do banco com o do sistema. Sem o arquivo, use <b>✍️ Conferir saldo de hoje</b> e digite o saldo que aparece no app do banco.</li></ol>
     <p class="hint" style="margin:6px 0 0">Importar o mesmo extrato de novo não duplica nada: as linhas já importadas são puladas.</p></div>
    ${semConta.length?`<p class="warn">⚠️ ${semConta.length>=500?'500+':semConta.length} baixa(s) dos últimos 60 dias estão sem conta bancária e por isso não entram em nenhum saldo. A importação do extrato liga essas baixas à conta certa sozinha.</p>`:''}
-   <div class="dgrid" style="margin-top:12px">${C.map(card).join('')||'<p class="hint">Nenhuma conta ativa. Cadastre em Configurar › Contas bancárias.</p>'}</div>
+   <div class="row" style="margin-top:12px;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn ghost sm" data-bano="-1">◂</button><b>Ano ${FST.bano}</b><button class="btn ghost sm" data-bano="1">▸</button>
+    <span class="hint">Legenda: <b style="color:#2b8a3e">✓</b> importado e bateu · <b style="color:#e03131">⚠</b> não bateu · <b style="color:#1971c2">•</b> importado, falta conferir · <b style="color:#f59f00">?</b> falta importar</span></div>
+   <div class="dgrid" style="margin-top:8px">${C.map(card).join('')||'<p class="hint">Nenhuma conta ativa. Cadastre em Configurar › Contas bancárias.</p>'}</div>
    <input type="file" id="bofxf" accept=".ofx,.OFX,application/x-ofx,text/plain" multiple style="display:none">`;
   let alvo=null; const inp=box.querySelector('#bofxf');
-  box.onclick=async e=>{const o=e.target.closest('[data-bofx]'); if(o){alvo=+o.dataset.bofx; inp.value=''; inp.click(); return}
+  box.onclick=async e=>{const ba=e.target.closest('[data-bano]'); if(ba){FST.bano+=+ba.dataset.bano; return finView()} const o=e.target.closest('[data-bofx]'); if(o){alvo=+o.dataset.bofx; inp.value=''; inp.click(); return}
     const s=e.target.closest('[data-bsal]'); if(s){const c=C.find(x=>x.id==s.dataset.bsal); const fv=await formulario('Conferir saldo · '+c.nome,[{k:'v',l:'Saldo que aparece no banco (R$)',mode:'decimal',req:true,ph:'ex.: 12.430,55'},{k:'d',l:'Data do saldo (fim do dia)',type:'date',val:h,req:true}],'Conferir'); if(!fv) return;
       const v=lerNumBR(fv.v); if(!isFinite(v)) return toast('Valor inválido'); await finConferirSaldo(c,v,fv.d||h); return finView()}};
   inp.onchange=async()=>{const fs=[...inp.files]; if(!fs.length) return; const O=[];
@@ -6542,7 +6558,7 @@ async function finBancos(box){await finDados(true); let pg,cf,semConta; try{[pg,
 
 /* Compara o saldo do banco com o do sistema numa data e guarda a conferência; se não bater, explica e oferece usar o saldo do banco como novo ponto de partida. */
 async function finConferirSaldo(c,banco,data,extra,op={}){const ab=op.abertura;const pg=await finPagos(), semC=pg.filter(l=>!l.conta_id&&l.pago_em>=c.data_saldo&&l.pago_em<=data).length, sis=Math.round(finSaldoConta(c,pg,data)*100)/100, dif=Math.round((banco-sis)*100)/100;
-  await finCfgSet('saldo:'+c.id,{data,banco,sistema:sis,em:new Date().toISOString()}).catch(()=>{});
+  await finSalvaConf(c,data,banco,sis);
   return new Promise(res=>{const ov=document.createElement('div'); ov.className='ov'; const ok=Math.abs(dif)<0.01;
     ov.innerHTML=`<div class="sh grid" style="max-width:520px"><div class="sec" style="margin:0;font-size:20px">${ok?'✅ Saldo bateu':'⚠️ Saldo não bateu'} · ${esc(c.nome)}</div>${extra||''}
      <table class="t"><tr><td>Banco em ${dbr(data)}</td><td class="n"><b>${brl(banco)}</b></td></tr><tr><td>Sistema em ${dbr(data)}</td><td class="n"><b>${brl(sis)}</b></td></tr><tr><td>Diferença</td><td class="n"><b class="${ok?'ok':'bad'}">${brl(dif)}</b></td></tr></table>
@@ -6555,7 +6571,7 @@ async function finConferirSaldo(c,banco,data,extra,op={}){const ab=op.abertura;c
       if(e.target.closest('[data-bab]')){if(!confirm(`O saldo de ${c.nome} passa a começar em ${brl(ab.valor)} no início de ${dbr(ab.data)} (saldo de antes do extrato). Confirmar?`)) return;
         try{await api(`${FT()}fin_contas?id=eq.${c.id}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({saldo_inicial:ab.valor,data_saldo:ab.data})}); c.saldo_inicial=ab.valor; c.data_saldo=ab.data; ov.remove(); await finConferirSaldo(c,banco,data,'<p class="ok" style="margin:0">Ponto de partida ajustado para o início do extrato.</p>'); res()}catch(err){toast('Erro: '+err.message)} return}
       if(e.target.closest('[data-bpp]')){if(!confirm(`O saldo de ${c.nome} passa a começar em ${brl(banco)} no fim de ${dbr(data)}.\nBaixas até ${dbr(data)} deixam de mexer no saldo (continuam no DRE e nos relatórios). Confirmar?`)) return;
-        try{await api(`${FT()}fin_contas?id=eq.${c.id}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({saldo_inicial:banco,data_saldo:finDia(data,1)})}); await finCfgSet('saldo:'+c.id,{data,banco,sistema:banco,em:new Date().toISOString()}).catch(()=>{}); toast('Ponto de partida atualizado'); fim()}catch(err){toast('Erro: '+err.message)}}}})}
+        try{await api(`${FT()}fin_contas?id=eq.${c.id}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({saldo_inicial:banco,data_saldo:finDia(data,1)})}); await finSalvaConf(c,data,banco,banco); toast('Ponto de partida atualizado'); fim()}catch(err){toast('Erro: '+err.message)}}}})}
 
 /* Importa o extrato: liga cada linha ao que já está lançado (baixado ou em aberto) e sugere categoria para o que é novo. */
 async function finImportarOFX(o,c0,lote){const C=FIN.contas.filter(c=>c.ativa), ac=finDig(o.conta).replace(/^0+/,'');

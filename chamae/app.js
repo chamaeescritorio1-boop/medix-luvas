@@ -6599,22 +6599,43 @@ async function finImportarOFX(o,c0,lote){const C=FIN.contas.filter(c=>c.ativa), 
     const q=A.filter(l=>!usados.has(l.id)&&l.tipo===t.tipo&&eq(l.valor,t.valor)&&finDDias(l.vencimento,t.data)<=(l.tipo==='R'?45:10)).sort((x,y)=>finDDias(x.vencimento,t.data)-finDDias(y.vencimento,t.data))[0];
     if(q){usados.add(q.id); R.push({t,a:'baixa',l:q}); continue}
     R.push({t,a:'novo'})}
-  await Promise.all(R.filter(r=>r.a==='novo').map(async r=>{const s=await finSugCat(r.t.desc,r.t.tipo).catch(()=>null); r.cat=s?s.id:''; if(!r.cat&&r.t.tipo==='P'&&/tarifa|\btar\b|cesta|pacote serv|manut.*conta/i.test(norm(r.t.desc))){const id=['ca_tarifas_doc_ted','tarifas'].find(i=>FIN.cats.some(x=>x.id===i&&x.ativa)); if(id) r.cat=id}}));
+  /* Folha e boletos pagos juntos (08/12/2026): o banco mostra cada salário separado e a planilha tem o total do dia ("SISPAG SALARIOS" 16.300,62).
+     Linhas novas do mesmo dia e do mesmo tipo de pagamento cuja soma é igual a um lançamento já pago ficam ligadas a ele, sem duplicar. */
+  const chv=d=>norm(d).toLowerCase().replace(/[^a-z ]/g,' ').trim().split(/\s+/).slice(0,2).join(' ');
+  const GR={}; R.forEach((r,i)=>{if(r.a==='novo') (GR[r.t.tipo+'|'+r.t.data+'|'+chv(r.t.desc)]=GR[r.t.tipo+'|'+r.t.data+'|'+chv(r.t.desc)]||[]).push(r)});
+  Object.values(GR).filter(g=>g.length>=2).forEach(g=>{const soma=Math.round(g.reduce((a,r)=>a+r.t.valor,0)*100)/100, t=g[0].t;
+    const l=P.filter(l=>!usados.has(l.id)&&l.tipo===t.tipo&&eq(l.valor_pago??l.valor,soma)&&finDDias(l.pago_em,t.data)<=7&&(!l.conta_id||l.conta_id===c.id))[0]; if(!l) return; usados.add(l.id); g.forEach(r=>{r.a='jag'; r.l=l; r.soma=soma})});
+  /* Entradas sem categoria eram puladas e o saldo ficava só com as saídas: agora há sugestões para o que é comum no extrato. */
+  const tem=ids=>ids.find(i=>FIN.cats.some(x=>x.id===i&&x.ativa&&x.tipo));
+  const sugExtrato=(d,tp)=>{d=norm(d).toLowerCase();
+    if(/aplic aut|apl aplic|res aplic|resgate|aplicacao/.test(d)) return tp==='R'?tem(['transf_entrada']):tem(['transferencias','ca_transferencias_entre_contas','ca_servicos_transferencias_entre_contas']);
+    if(/rend pago|rendimento/.test(d)&&tp==='R') return tem(['rendimentos']);
+    if(/chamae|chama s\b|chama solar|\bdcj\b|transf.*mesma titularidade|\btbi\b/.test(d)) return tp==='R'?tem(['transf_entrada']):tem(['transferencias','ca_transferencias_entre_contas']);
+    if(tp==='R'&&/cielo|getnet|stone|pagseguro|\bmast\b|\bvisa\b|\belo\b|mov tit cob|cobranca|liquidacao/.test(d)) return tem(FSOL()?['venda_usina','servicos','outras_rec']:['outras_rec']);
+    if(tp==='P'&&/\biof\b/.test(d)) return tem(['ca_iof','ca_servicos_iof','juros']);
+    if(tp==='P'&&/juros|multa parc|mora/.test(d)) return tem(['ca_juros_limite_conta','ca_juros_conta_garantida','juros']);
+    if(tp==='P'&&/parcela giro|emprestimo|pronamp|financiamento/.test(d)) return tem(['ca_emprestimos_de_bancos','emprestimos','ca_pagamento_de_emprestimos']);
+    if(tp==='P'&&/tarifa|\btar\b|cesta|pacote serv|manut.*conta/.test(d)) return tem(['ca_tarifas_doc_ted','tarifas']);
+    return ''};
+  await Promise.all(R.filter(r=>r.a==='novo').map(async r=>{r.cat=sugExtrato(r.t.desc,r.t.tipo)||''; if(r.cat) return; const s=await finSugCat(r.t.desc,r.t.tipo).catch(()=>null); r.cat=s?s.id:''}));
   const vis=R.filter(r=>r.a!=='imp'), n=k=>vis.filter(r=>r.a===k).length, catSel=r=>`<select data-bcat style="max-width:220px"><option value="">— escolha —</option>${FIN.cats.filter(x=>x.ativa&&x.tipo===r.t.tipo).map(x=>`<option value="${x.id}"${x.id===r.cat?' selected':''}>${esc(x.nome)}</option>`).join('')}</select>`;
-  const sit=r=>r.a==='ja'?`<span class="ok">✓ já estava baixado</span><br><span class="hint">${esc(r.l.descricao)}${r.l.conta_id?'':' · liga à conta'}</span>`:r.a==='baixa'?`<span style="color:#1971c2">🔗 dá baixa em</span><br><span class="hint">${esc(r.l.descricao)} · venc. ${dbr(r.l.vencimento)}</span>`:`<b>🆕 novo</b> ${catSel(r)}`;
+  const sit=r=>r.a==='jag'?`<span class="ok">✓ já lançado junto</span><br><span class="hint">soma ${brl(r.soma)} = ${esc(r.l.descricao)}${r.l.conta_id?'':' · liga à conta'}</span>`:r.a==='ja'?`<span class="ok">✓ já estava baixado</span><br><span class="hint">${esc(r.l.descricao)}${r.l.conta_id?'':' · liga à conta'}</span>`:r.a==='baixa'?`<span style="color:#1971c2">🔗 dá baixa em</span><br><span class="hint">${esc(r.l.descricao)} · venc. ${dbr(r.l.vencimento)}</span>`:`<b>🆕 novo</b> ${catSel(r)}`;
   return new Promise(res=>{const ov=document.createElement('div'); ov.className='ov';
     ov.innerHTML=`<div class="sh grid" style="max-width:980px;width:96vw"><div class="sec" style="margin:0;font-size:20px">📄 Extrato · ${esc(c.nome)}${lote&&lote.de>1?` <span class="tag">${lote.n} de ${lote.de}</span>`:''}</div>
      <p style="margin:0">${dbr(d0)} a ${dbr(d1)} · <b>${vis.length}</b> linha(s) para conferir${R.length>vis.length?` · <span class="hint">${R.length-vis.length} já importada(s) antes, puladas</span>`:''}</p>
-     <div class="row" style="gap:6px;flex-wrap:wrap"><span class="tag ok">✓ ${n('ja')} já baixadas</span><span class="tag" style="background:#1971c2;color:#fff">🔗 ${n('baixa')} vão dar baixa</span><span class="tag" style="background:var(--warn);color:#000">🆕 ${n('novo')} novas</span></div>
+     <div class="row" style="gap:6px;flex-wrap:wrap"><span class="tag ok">✓ ${n('ja')} já baixadas</span><span class="tag" style="background:#1971c2;color:#fff">🔗 ${n('baixa')} vão dar baixa</span><span class="tag" style="background:var(--warn);color:#000">🆕 ${n('novo')} novas</span>${n('jag')?`<span class="tag ok">✓ ${n('jag')} já lançadas juntas (soma)</span>`:''}${R.filter(r=>r.a==='novo'&&!r.cat).length?`<span class="tag" style="background:#e03131;color:#fff">${R.filter(r=>r.a==='novo'&&!r.cat).length} sem categoria</span>`:''}</div>
      ${vis.length?`<div style="max-height:58vh;overflow:auto"><table class="t"><tr><th>Lançar</th><th>Data</th><th>No extrato</th><th class="n">Valor</th><th>O que acontece</th></tr>
       ${vis.map((r,i)=>`<tr data-bi="${R.indexOf(r)}"><td><input type="checkbox" data-bck checked style="width:20px;height:20px"></td><td>${dbr(r.t.data)}</td><td>${r.a==='novo'?`<input data-bds value="${esc(r.t.desc)}" style="min-width:190px">`:esc(r.t.desc)}</td><td class="n"><b class="${r.t.tipo==='R'?'ok':'bad'}">${r.t.tipo==='R'?'+':'−'} ${brl(r.t.valor)}</b></td><td>${sit(r)}</td></tr>`).join('')}</table></div>
       <p class="hint" style="margin:0">Desmarque o que não deve virar lançamento (ex.: aplicação e resgate automático). Linha desmarcada não é perguntada de novo. Linha nova sem categoria fica para a próxima importação.</p>`:'<p class="hint">Nada novo neste extrato.</p>'}
      <div class="row" style="justify-content:flex-end;gap:8px"><button class="btn ghost" data-bx>Cancelar</button><button class="btn" data-bgo>${vis.length?'Confirmar importação':'Ver o saldo'}</button></div></div>`;
     document.body.appendChild(ov); const fim=()=>{ov.remove(); res()};
-    ov.onclick=async e=>{if(e.target===ov||e.target.closest('[data-bx]')){ov.remove(); return res(lote&&lote.de>1&&lote.n<lote.de&&confirm('Parar aqui e não importar os próximos extratos?')?'parar':undefined)} const go=e.target.closest('[data-bgo]'); if(!go) return; go.disabled=true; go.textContent='Importando…';
+    ov.onclick=async e=>{if(e.target===ov||e.target.closest('[data-bx]')){ov.remove(); return res(lote&&lote.de>1&&lote.n<lote.de&&confirm('Parar aqui e não importar os próximos extratos?')?'parar':undefined)} const go=e.target.closest('[data-bgo]'); if(!go) return; const semCat=[...ov.querySelectorAll('[data-bi]')].filter(tr=>tr.querySelector('[data-bck]').checked&&tr.querySelector('[data-bcat]')&&!tr.querySelector('[data-bcat]').value);
+      if(semCat.length){const sv=semCat.reduce((a,tr)=>{const t=R[+tr.dataset.bi].t; return a+(t.tipo==='R'?t.valor:-t.valor)},0); if(!confirm(`${semCat.length} linha(s) marcadas estão SEM categoria (${brl(sv)}) e NÃO serão lançadas: o saldo não vai bater.\n\nOK = importar mesmo assim (elas voltam na próxima importação)\nCancelar = voltar e escolher a categoria`)){semCat[0].scrollIntoView({block:'center'}); semCat[0].querySelector('[data-bcat]').focus(); return}}
+      go.disabled=true; go.textContent='Importando…';
       let nb=0,nn=0,nl=0,pul=0; const novos=[...ja];
       try{for(const tr of ov.querySelectorAll('[data-bi]')){const r=R[+tr.dataset.bi], t=r.t, on=tr.querySelector('[data-bck]').checked;
           if(!on){novos.push(t.k); continue}
+          if(r.a==='jag'){if(!r.l.conta_id&&!r.l._lig){await api(`${FT()}fin_lancamentos?id=eq.${r.l.id}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({conta_id:c.id})}); r.l._lig=1; nl++} novos.push(t.k); continue}
           if(r.a==='ja'){if(!r.l.conta_id){await api(`${FT()}fin_lancamentos?id=eq.${r.l.id}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({conta_id:c.id})}); nl++} novos.push(t.k); continue}
           if(r.a==='baixa'){await api(`${FT()}fin_lancamentos?id=eq.${r.l.id}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({status:'pago',valor_pago:t.valor,pago_em:t.data,conta_id:c.id})}); await finCobrirNFSe({...r.l,valor_pago:t.valor},t.data).catch(()=>{}); nb++; novos.push(t.k); continue}
           const cat=tr.querySelector('[data-bcat]').value; if(!cat){pul++; continue}

@@ -58,7 +58,17 @@
 .opas-sum>.opas-tl{display:grid;grid-template-columns:1fr;gap:4px;font-size:15px;background:var(--surface2)}
 .opas-sum .opas-tl span{color:inherit}
 /* escolher cliente com filtros */
-.cpk{display:grid;grid-template-columns:2fr 1fr 1.3fr 1fr;gap:10px}
+.cpk{display:grid;grid-template-columns:1.3fr 1fr auto;gap:10px;align-items:end;padding-top:8px}
+/* busca de cliente no orçamento (09/12): campo único com 🔍, lista logo embaixo */
+.cpk-bx{display:flex;gap:8px;align-items:stretch;margin:0}
+.cpk-bx input{flex:1;min-width:0;width:auto;font-size:18px;min-height:56px;padding:0 16px;border-radius:14px}
+.cpk-lupa{flex:none;width:60px;min-height:56px;border-radius:14px;border:0;background:var(--accent);color:var(--accent-ink);font-size:22px;cursor:pointer}
+.cpk-mais{margin:8px 0 4px}.cpk-mais>summary{cursor:pointer;color:var(--muted);font-size:15px;padding:4px 0}
+.cpk-ja{gap:8px;font-size:15px;flex-wrap:nowrap;min-height:44px}.cpk-ja input{width:20px;height:20px;min-height:0}
+#cpick,.cpk-res,.cpk-c,.cpk-mais{min-width:0}.cpk-c,.cpk-l{overflow-wrap:anywhere}
+.cpk-at{display:flex;flex-wrap:wrap;gap:6px}.cpk-at:empty{display:none}
+body.cpk-dig .opas-nav,body.cpk-dig nav#nav{display:none}
+body.cpk-dig #main{padding-bottom:70vh}
 .cpk-res{display:grid;gap:8px}
 .cpk-c{display:grid;gap:3px;text-align:left;border:2px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--surface);color:var(--ink);font:inherit;cursor:pointer;position:relative;padding-right:110px}
 .cpk-c:hover{border-color:var(--accent)}
@@ -66,7 +76,7 @@
 .cpk-l{font-size:14.5px;color:var(--muted)}
 .cpk-t{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 .cpk-go{position:absolute;right:14px;top:50%;transform:translateY(-50%);background:var(--accent);color:var(--accent-ink);border-radius:10px;padding:10px 14px;font-weight:700;font-size:15px}
-@media(max-width:760px){.cpk{grid-template-columns:1fr 1fr}.cpk label:first-child{grid-column:1/-1}.cpk-c{padding-right:14px}.cpk-go{position:static;transform:none;justify-self:start;margin-top:6px}}
+@media(max-width:760px){.cpk{grid-template-columns:1fr 1fr}.cpk-ja{grid-column:1/-1}.cpk-c{padding:10px 12px}.cpk-n{font-size:17px}.cpk-l{font-size:14px}.cpk-tel{display:none}.cpk-go{position:static;transform:none;justify-self:start;margin-top:4px;padding:8px 12px}}
 /* prazo: lista de seleção no visual do Sistema (Victor 02/11: "campo de seleção, não aberto") */
 .pzsel{position:relative;max-width:520px}
 .pzsel-b{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:56px;padding:10px 16px;border:2px solid var(--line);border-radius:12px;background:var(--field,var(--surface));color:var(--ink);font:inherit;font-size:17px;cursor:pointer;text-align:left}

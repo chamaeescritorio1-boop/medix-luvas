@@ -555,7 +555,7 @@ function sigmaInfo(o){const s=o&&o.dados&&o.dados.sigma; if(!s) return '<span da
   return `<div data-sginfo class="card" style="border-color:var(--bad)"><b class="bad">⚠️ Não foi para a Sigma</b> <span class="hint">· ${esc(s.msg||'erro')}${q?' · '+q:''}</span></div>`}
 const sgAss=L=>(L||[]).map(l=>l.cod+'x'+l.qt+'@'+(+l.pu||0).toFixed(2)).join('|');
 async function enviarSigma(o,reenviar,quieto,local){const id=o.id||o.sid; if(!id) return null; if(!quieto) toast('Enviando para a Sigma…');
-  try{const tk=await token(); const r=await fetch(SB+'/functions/v1/sigma-orcamento',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+(tk||KEY),'Content-Type':'application/json'},body:JSON.stringify({id,por:meuNome(),reenviar:!!reenviar})}); const j=await r.json().catch(()=>({}));
+  try{const tk=await token(); const r=await fetch(SB+'/functions/v1/sigma-orcamento-teste',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+(tk||KEY),'Content-Type':'application/json'},body:JSON.stringify({id,por:meuNome(),reenviar:!!reenviar})}); const j=await r.json().catch(()=>({}));
     const sg=j.ok?{st:'ok',...j}:j.ocupada?{st:'aguardando',msg:j.msg}:{st:'erro',msg:j.erro||('HTTP '+r.status)}; sg.at=new Date().toISOString(); delete sg.ok; delete sg.ja;
     o.dados={...(o.dados||{}),sigma:{...((o.dados||{}).sigma||{}),...sg}}; if(j.ok) o.dados.sigma.ass=sgAss(o.dados.linhas); if(local){local.sigma=o.dados.sigma; saveQ(local)}
     toast(j.ok?`Na Sigma: ${j.orv}${(j.avisos||[]).length?' (com avisos)':''}`:j.ocupada?'Sigma ocupada (pedido em digitação no portal): fica aguardando':'Sigma: '+(j.erro||'não consegui enviar'));

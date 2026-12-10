@@ -6144,6 +6144,25 @@ async function finView(){const m=$('#main'); if(!FIN_ON()){m.innerHTML='<div cla
   return ({painel:finPainel,R:finLista,P:finLista,nfe:finNFe,dre:finDRE,rec:finRecibos,ban:finBancos,aj:finAjustes}[FST.ab]||finPainel)(box)}
 
 /* ---------- painel ---------- */
+/* Vence hoje (10/12/2026): pedido do Victor para a Jane ver, ao abrir o Financeiro, o que vence no dia nas duas
+   empresas (e o que ficou atrasado). Clicar abre o lançamento na empresa certa; "✓ Baixar" registra o pagamento. */
+async function finHojeCard(box){const h=hoje(), temSol=await finSolarOn().catch(()=>false);
+  const busca=pre=>api(`${pre}fin_lancamentos?select=*&status=eq.aberto&vencimento=lte.${h}&vencimento=gte.${maisDias(-60)}&order=vencimento&limit=300`).then(r=>r.map(l=>({...l,_e:pre?'solar':'chamae'}))).catch(()=>[]);
+  const T=[...await busca(''),...(temSol?await busca('sol_'):[])].filter(l=>!(l.categoria==='comissao'&&l.nfe_id&&l.vencimento<h));
+  if(!box.isConnected) return; const hj=T.filter(l=>l.vencimento===h), atr=T.filter(l=>l.vencimento<h);
+  const tot=(L,t)=>L.filter(l=>l.tipo===t).reduce((a,l)=>a+(+l.valor||0),0);
+  const tag=l=>temSol?`<span class="chip" style="padding:1px 6px;font-size:11px;border-color:${l._e==='solar'?'#ff6700':'#3b5bdb'};color:${l._e==='solar'?'#ff6700':'#3b5bdb'}">${l._e==='solar'?'☀️ Solar':'🏢 Chamae'}</span> `:'';
+  const lin=l=>`<div class="row" style="justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><span data-fhl="${l._e}:${l.id}" style="cursor:pointer;flex:1">${l.tipo==='R'?'⬇️':'⬆️'} ${tag(l)}${esc(l.descricao)}${l.vencimento<h?` <span class="hint bad">venceu ${dbr(l.vencimento)}</span>`:''}${l.parcela?` <span class="hint">${esc(l.parcela)}</span>`:''}</span><b class="${l.tipo==='R'?'ok':'bad'}">${brl(l.valor)}</b><button class="chip" data-fhb="${l._e}:${l.id}" title="Registrar ${l.tipo==='R'?'recebimento':'pagamento'}">✓ Baixar</button></div>`;
+  const ord=L=>[...L].sort((a,b)=>a.tipo===b.tipo?(+b.valor||0)-(+a.valor||0):a.tipo==='P'?-1:1);
+  const el=document.createElement('div'); el.className='card'; el.id='fhoje'; el.style.cssText='margin-bottom:12px;border:2px solid '+(hj.length?'#f59f00':'var(--line)');
+  el.innerHTML=`<div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px"><b style="font-size:16px">📅 Vence hoje · ${dbr(h)} (${hj.length})</b><span class="hint">${tot(hj,'P')?`a pagar <b class="bad">${brl(tot(hj,'P'))}</b>`:''}${tot(hj,'P')&&tot(hj,'R')?' · ':''}${tot(hj,'R')?`a receber <b class="ok">${brl(tot(hj,'R'))}</b>`:''}</span></div>
+    ${ord(hj).map(lin).join('')||'<p class="hint">Nada vencendo hoje. 🎉</p>'}
+    ${atr.length?`<details style="margin-top:8px"${hj.length?'':' open'}><summary style="cursor:pointer"><b class="bad">⚠️ Atrasados ainda em aberto (${atr.length})</b> <span class="hint">a pagar ${brl(tot(atr,'P'))} · a receber ${brl(tot(atr,'R'))}</span></summary>${atr.map(lin).join('')}</details>`:''}`;
+  box.prepend(el);
+  el.onclick=async e=>{const b=e.target.closest('[data-fhb],[data-fhl]'); if(!b) return; const [emp,id]=(b.dataset.fhb||b.dataset.fhl).split(':'), l=T.find(x=>x._e===emp&&String(x.id)===id); if(!l) return;
+    if(FEMP!==emp){FEMP=emp; try{sessionStorage.setItem('fin_emp',FEMP)}catch(_){} FIN=null; await finView()}
+    if(!FIN) await finDados(true).catch(()=>{});
+    const {_e,...lc}=l; if(b.dataset.fhb) finBaixa(lc); else finForm(lc)}}
 async function finPainel(box){const de=mesIni(FST.y,FST.mo), ate=mesFim(FST.y,FST.mo), h=hoje(), em7=maisDias(7);
   const [L1,ab,nf,pg]=await Promise.all([api(`${FT()}fin_lancamentos?select=*&status=neq.cancelado&vencimento=gte.${de}&vencimento=lte.${ate}`),api(`${FT()}fin_lancamentos?select=*&status=eq.aberto&vencimento=lte.${em7}&order=vencimento&limit=200`),api(`${FT()}fin_nfe?select=rep,comissao,v_prod,cancelada&emissao=gte.${de}&emissao=lte.${ate}`),api(FT()+'fin_lancamentos?select=tipo,valor_pago,pago_em,conta_id&status=eq.pago')]);
   if(!box.isConnected) return; const s=(t,f)=>L1.filter(l=>l.tipo===t&&f(l)).reduce((a,l)=>a+(+(l.status==='pago'?l.valor_pago??l.valor:l.valor)||0),0);
@@ -6171,6 +6190,7 @@ async function finPainel(box){const de=mesIni(FST.y,FST.mo), ate=mesFim(FST.y,FS
     const r=e.target.closest('[data-fl]'); if(r) finForm([...ab,...L1].find(x=>x.id==r.dataset.fl))}
   finGraficos(box.querySelector('#fgraf'),L1); finFluxo(box.querySelector('#ffluxo'),saldo);
   if(!FSOL()) finPECard(box);
+  finHojeCard(box);
   api(FT()+'fin_xml_fila?select=id&processado=eq.false&limit=200').then(f=>{f=f.filter(x=>!FILA_PULADAS.has(x.id)); if(f.length&&box.isConnected) box.insertAdjacentHTML('afterbegin',`<button class="btn" data-fab="nfe" style="width:100%;margin-bottom:12px">📧 ${f.length} NF-e nova(s) do e-mail — importar agora</button>`)}).catch(()=>{})}
 
 /* Painel visual (02/12/2026): entrou × saiu dos últimos 12 meses (pela competência, sem transferências, retiradas,

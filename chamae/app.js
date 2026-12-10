@@ -212,7 +212,7 @@ async function cexcPainel(aba){aba=aba||'p'; let L=[]; try{L=await api(aba==='p'
       else if(v){if(!confirm(`Restaurar ${x.cliente||x.cnpj}? Ele volta a aparecer nas listas.`)) return; await cexcDecidir(x.id,'restaurado'); toast('Cliente restaurado')}
       cexcPainel(aba); if(route==='cli') clientesView(); if(route==='home') home()}catch(err){toast('Erro: '+err.message)}}}
 const repName=id=>((REPS||[]).find(r=>r.id===id)||{}).nome||HIST_REP[id]||id;
-const HIST_REP={marcon:'Marcon',marluvas:'Marluvas',medix:'Medix',sigma:'Sigma Tools',camper:'Camper',zm:'ZM Bombas',terra:'Terra',fortlev:'Fortlev',pegorari:'Pegorari',valcan:'Valcan',cid:'CID',chemicals:'Chemicals 4U',wbertolo:'W. Bertolo'};
+const HIST_REP={marcon:'Marcon',marluvas:'Marluvas',medix:'Medix',sigma:'Sigma Tools',camper:'Camper',zm:'ZM Bombas',terra:'Terra',fortlev:'Fortlev',pegorari:'Pegorari',valcan:'Valcan',cid:'CID',chemicals:'Chemicals 4U',wbertolo:'W. Bertolo',ultrasafe:'Ultra Safe'};
 /* transportadoras padrão (usadas enquanto a representada não tem lista própria em Representadas > Transportadoras e frete) */
 const TRANSP={marcon:[{nome:'',tipo:'Cliente retira',p:0},{nome:'Alfa Transportes',tipo:'FOB',p:5},{nome:'Transportadora Floresta',tipo:'FOB',p:5},{nome:'Transportadora a ser indicada',tipo:'FOB',p:0}]};
 const FR_TIPOS=['CIF','FOB','FOB dirigido','Cliente retira','Redespacho','A combinar'];

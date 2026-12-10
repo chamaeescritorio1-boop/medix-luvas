@@ -6146,30 +6146,28 @@ async function finView(){const m=$('#main'); if(!FIN_ON()){m.innerHTML='<div cla
 /* ---------- painel ---------- */
 /* Vence hoje (10/12/2026): pedido do Victor para a Jane ver, ao abrir o Financeiro, o que vence no dia nas duas
    empresas (e o que ficou atrasado). Clicar abre o lançamento na empresa certa; "✓ Baixar" registra o pagamento. */
-async function finHojeCard(box){const h=hoje(), temSol=await finSolarOn().catch(()=>false);
-  const busca=pre=>api(`${pre}fin_lancamentos?select=*&status=eq.aberto&vencimento=lte.${h}&vencimento=gte.${maisDias(-60)}&order=vencimento&limit=300`).then(r=>r.map(l=>({...l,_e:pre?'solar':'chamae'}))).catch(()=>[]);
-  const T=[...await busca(''),...(temSol?await busca('sol_'):[])].filter(l=>!(l.categoria==='comissao'&&l.nfe_id&&l.vencimento<h));
+const finSemData=l=>/\[(automático|após a obra)\]/.test(l.obs||'');
+async function finHojeCard(box){const h=hoje(), emp=FSOL()?'solar':'chamae';
+  const T0=await api(`${FT()}fin_lancamentos?select=*&status=eq.aberto&vencimento=lte.${h}&vencimento=gte.${maisDias(-60)}&order=vencimento&limit=300`).catch(()=>[]);
+  const semData=T0.filter(finSemData), T=T0.filter(l=>!finSemData(l)&&!(l.categoria==='comissao'&&l.nfe_id&&l.vencimento<h));
   if(!box.isConnected) return; const hj=T.filter(l=>l.vencimento===h), atr=T.filter(l=>l.vencimento<h);
   const tot=(L,t)=>L.filter(l=>l.tipo===t).reduce((a,l)=>a+(+l.valor||0),0);
-  const tag=l=>temSol?`<span class="chip" style="padding:1px 6px;font-size:11px;border-color:${l._e==='solar'?'#ff6700':'#3b5bdb'};color:${l._e==='solar'?'#ff6700':'#3b5bdb'}">${l._e==='solar'?'☀️ Solar':'🏢 Chamae'}</span> `:'';
-  const lin=l=>`<div class="row" style="justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><span data-fhl="${l._e}:${l.id}" style="cursor:pointer;flex:1">${l.tipo==='R'?'⬇️':'⬆️'} ${tag(l)}${esc(l.descricao)}${l.vencimento<h?` <span class="hint bad">venceu ${dbr(l.vencimento)}</span>`:''}${l.parcela?` <span class="hint">${esc(l.parcela)}</span>`:''}</span><b class="${l.tipo==='R'?'ok':'bad'}">${brl(l.valor)}</b><button class="chip" data-fhb="${l._e}:${l.id}" title="Registrar ${l.tipo==='R'?'recebimento':'pagamento'}">✓ Baixar</button></div>`;
+  const lin=l=>`<div class="row" style="justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><span data-fhl="${l.id}" style="cursor:pointer;flex:1">${l.tipo==='R'?'⬇️':'⬆️'} ${esc(l.descricao)}${l.vencimento<h?` <span class="hint bad">venceu ${dbr(l.vencimento)}</span>`:''}${l.parcela?` <span class="hint">${esc(l.parcela)}</span>`:''}</span><b class="${l.tipo==='R'?'ok':'bad'}">${brl(l.valor)}</b><button class="chip" data-fhb="${l.id}" title="Registrar ${l.tipo==='R'?'recebimento':'pagamento'}">✓ Baixar</button></div>`;
   const ord=L=>[...L].sort((a,b)=>a.tipo===b.tipo?(+b.valor||0)-(+a.valor||0):a.tipo==='P'?-1:1);
   const el=document.createElement('div'); el.className='card'; el.id='fhoje'; el.style.cssText='margin-bottom:12px;border:2px solid '+(hj.length?'#f59f00':'var(--line)');
-  el.innerHTML=`<div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px"><b style="font-size:16px">📅 Vence hoje · ${dbr(h)} (${hj.length})</b><span class="hint">${tot(hj,'P')?`a pagar <b class="bad">${brl(tot(hj,'P'))}</b>`:''}${tot(hj,'P')&&tot(hj,'R')?' · ':''}${tot(hj,'R')?`a receber <b class="ok">${brl(tot(hj,'R'))}</b>`:''}</span></div>
+  el.innerHTML=`<div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px"><b style="font-size:16px">📅 Vence hoje · ${emp==='solar'?'Chama Solar':'Chamae'} · ${dbr(h)} (${hj.length})</b><span class="hint">${tot(hj,'P')?`a pagar <b class="bad">${brl(tot(hj,'P'))}</b>`:''}${tot(hj,'P')&&tot(hj,'R')?' · ':''}${tot(hj,'R')?`a receber <b class="ok">${brl(tot(hj,'R'))}</b>`:''}</span></div>
     ${ord(hj).map(lin).join('')||'<p class="hint">Nada vencendo hoje. 🎉</p>'}
-    ${atr.length?`<details style="margin-top:8px"${hj.length?'':' open'}><summary style="cursor:pointer"><b class="bad">⚠️ Atrasados ainda em aberto (${atr.length})</b> <span class="hint">a pagar ${brl(tot(atr,'P'))} · a receber ${brl(tot(atr,'R'))}</span></summary>${atr.map(lin).join('')}</details>`:''}`;
+    ${atr.length?`<details style="margin-top:8px"><summary style="cursor:pointer"><b class="bad">⚠️ Atrasados ainda em aberto (${atr.length})</b> <span class="hint">a pagar ${brl(tot(atr,'P'))} · a receber ${brl(tot(atr,'R'))}</span></summary>${atr.map(lin).join('')}</details>`:''}
+    ${semData.length?`<p class="hint" style="margin-top:8px">ℹ️ ${semData.length} lançamento(s) automático(s) de vendas ainda sem data combinada ficam fora desta lista: confira em <b>A receber</b> / <b>A pagar</b> e acerte a data quando souber.</p>`:''}`;
   box.prepend(el);
-  el.onclick=async e=>{const b=e.target.closest('[data-fhb],[data-fhl]'); if(!b) return; const [emp,id]=(b.dataset.fhb||b.dataset.fhl).split(':'), l=T.find(x=>x._e===emp&&String(x.id)===id); if(!l) return;
-    if(FEMP!==emp){FEMP=emp; try{sessionStorage.setItem('fin_emp',FEMP)}catch(_){} FIN=null; await finView()}
-    if(!FIN) await finDados(true).catch(()=>{});
-    const {_e,...lc}=l; if(b.dataset.fhb) finBaixa(lc); else finForm(lc)}}
+  el.onclick=e=>{const b=e.target.closest('[data-fhb],[data-fhl]'); if(!b) return; const l=T.find(x=>String(x.id)===(b.dataset.fhb||b.dataset.fhl)); if(!l) return; if(b.dataset.fhb) finBaixa(l); else finForm(l)}}
 async function finPainel(box){const de=mesIni(FST.y,FST.mo), ate=mesFim(FST.y,FST.mo), h=hoje(), em7=maisDias(7);
   const [L1,ab,nf,pg]=await Promise.all([api(`${FT()}fin_lancamentos?select=*&status=neq.cancelado&vencimento=gte.${de}&vencimento=lte.${ate}`),api(`${FT()}fin_lancamentos?select=*&status=eq.aberto&vencimento=lte.${em7}&order=vencimento&limit=200`),api(`${FT()}fin_nfe?select=rep,comissao,v_prod,cancelada&emissao=gte.${de}&emissao=lte.${ate}`),api(FT()+'fin_lancamentos?select=tipo,valor_pago,pago_em,conta_id&status=eq.pago')]);
   if(!box.isConnected) return; const s=(t,f)=>L1.filter(l=>l.tipo===t&&f(l)).reduce((a,l)=>a+(+(l.status==='pago'?l.valor_pago??l.valor:l.valor)||0),0);
   const rec=s('R',l=>l.status==='pago'), arec=s('R',l=>l.status==='aberto'), pag=s('P',l=>l.status==='pago'), apag=s('P',l=>l.status==='aberto');
   const saldo=FIN.contas.filter(c=>c.ativa).map(c=>({c,v:(+c.saldo_inicial||0)+pg.filter(l=>l.conta_id===c.id&&l.pago_em>=c.data_saldo).reduce((a,l)=>a+(l.tipo==='R'?1:-1)*(+l.valor_pago||0),0)}));
   const porRep={}; nf.filter(n=>!n.cancelada).forEach(n=>{const k=n.rep||'?'; porRep[k]=porRep[k]||{c:0,f:0,n:0}; porRep[k].c+=+n.comissao||0; porRep[k].f+=+n.v_prod||0; porRep[k].n++});
-  const atr=ab.filter(l=>l.vencimento<h&&l.categoria!=='comissao'), prox=ab.filter(l=>l.vencimento>=h);
+  const atr=ab.filter(l=>l.vencimento<h&&l.categoria!=='comissao'&&!finSemData(l)), prox=ab.filter(l=>l.vencimento>=h&&!finSemData(l));
   const proxP=prox.filter(l=>l.tipo==='P'), proxR=prox.filter(l=>l.tipo==='R');
   /* comissões de NF-e (muitas parcelas pequenas) viram uma linha por fábrica */
   const grpR=(()=>{const avulsas=proxR.filter(l=>!(l.categoria==='comissao'&&l.nfe_id)), G={}; proxR.filter(l=>l.categoria==='comissao'&&l.nfe_id).forEach(l=>{const k=l.rep||'?'; (G[k]=G[k]||[]).push(l)});

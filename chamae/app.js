@@ -5468,43 +5468,74 @@ async function trAnexos(box,id){if(!box) return; box.innerHTML='<b>📎 Anexos d
    Também aceita o texto da conversa. Grava em dados.aut={txt,prints:[{c:caminho,n:nome}],por,em}; o print fica também nos anexos.
    Só avisa (não trava e não pede motivo) ao aprovar para transmissão / transmitir. */
 const AUT_DESDE='2026-11-24', AUT_PST=['aprovado_transmissao','aguardando_atg','transmitido'];
-const autTem=d=>{d=d||{}; const a=d.aut||{}; return !!(String(d.oc||'').trim()||String(a.txt||'').trim()||(a.prints||[]).length)};
+const autTem=d=>{d=d||{}; const a=d.aut||{}; return !!(String(d.oc||'').trim()||String(a.txt||'').trim()||(a.prints||[]).length||(a.audios||[]).length)};
 function autFalta(o){if(!o||o.ped||o.origem==='reprio'||o.origem==='historico'||String(o.id||'').startsWith('rp:')) return false; const st=stOf(o); if(!AUT_PST.includes(st)) return false; const d=o.dados||{}; if(d.origem==='b2b') return false;
   if(st==='transmitido'&&String(d.transmitido_em||o.atualizado_em||'').slice(0,10)<AUT_DESDE) return false; return !autTem(d)}
 const AUT_TAG='<span class="tg tg-aut" title="Pedido sem O.C. e sem autorização do comprador guardada">⚠ sem autorização</span>';
 const autQuando=a=>a&&a.em?new Date(a.em).toLocaleDateString('pt-BR')+' às '+new Date(a.em).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'';
-async function autSubir(id,f){const h=await anxHdr(); if(f.size>ANX.max) throw new Error('o arquivo passa de 30 MB');
-  const ty=f.type||'image/png', ext=/png/.test(ty)?'png':/jpe?g/.test(ty)?'jpg':/webp/.test(ty)?'webp':/gif/.test(ty)?'gif':/heic|heif/.test(ty)?'heic':'png';
-  const dt=new Date(), z=x=>String(x).padStart(2,'0'), n='autorizacao-comprador-'+dt.getFullYear()+z(dt.getMonth()+1)+z(dt.getDate())+'-'+z(dt.getHours())+z(dt.getMinutes())+'.'+ext, c=anxPasta(id)+Date.now()+'-'+n;
+const AUT_AUD_MAX=15*1024*1024, AUT_REC_MAX=300;
+const AUT_PODE_GRAVAR=()=>!!(window.MediaRecorder&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);
+const autEhAudio=f=>!!f&&(/^audio\//.test(f.type||'')||/\.(opus|ogg|oga|m4a|aac|mp3|amr|wav|webm|3gp)$/i.test(f.name||''));
+async function autSubir(id,f){const h=await anxHdr(); const au=autEhAudio(f); if(f.size>(au?AUT_AUD_MAX:ANX.max)) throw new Error(au?'o áudio passa de 15 MB':'o arquivo passa de 30 MB');
+  const nm=String(f.name||'').toLowerCase(), xe=(nm.match(/\.([a-z0-9]{2,4})$/)||[])[1]||'';
+  let ty=f.type||'', ext;
+  if(au){ext=/opus|ogg|oga/.test(ty+xe)?'ogg':/webm/.test(ty+xe)?'webm':/mp4|m4a|aac/.test(ty+xe)?'m4a':/mpeg|mp3/.test(ty+xe)?'mp3':/amr/.test(ty+xe)?'amr':/wav/.test(ty+xe)?'wav':/3gp/.test(ty+xe)?'3gp':(xe||'ogg');
+    if(!ty||ty==='application/octet-stream') ty={ogg:'audio/ogg',webm:'audio/webm',m4a:'audio/mp4',mp3:'audio/mpeg',amr:'audio/amr',wav:'audio/wav','3gp':'audio/3gpp'}[ext]||'audio/ogg'; ty=ty.split(';')[0]}
+  else{ty=ty||'image/png'; ext=/png/.test(ty)?'png':/jpe?g/.test(ty)?'jpg':/webp/.test(ty)?'webp':/gif/.test(ty)?'gif':/heic|heif/.test(ty)?'heic':'png'}
+  const dt=new Date(), z=x=>String(x).padStart(2,'0'), n='autorizacao-comprador-'+(au?'audio-':'')+dt.getFullYear()+z(dt.getMonth()+1)+z(dt.getDate())+'-'+z(dt.getHours())+z(dt.getMinutes())+'.'+ext, c=anxPasta(id)+Date.now()+'-'+n;
   const r=await fetch(ANX.sb+'/storage/v1/object/arquivos/'+c,{method:'POST',headers:{...h,'Content-Type':ty,'x-upsert':'true'},body:f}); if(!r.ok) throw new Error((await r.text()).slice(0,150)); delete ANX.cache[id]; return {c,n}}
+/* link assinado (1 h) para tocar o áudio dentro da tela */
+const AUT_URL={};
+async function autUrl(c){const x=AUT_URL[c]; if(x&&Date.now()-x.em<50*60000) return x.u; const h=await anxHdr(); const r=await fetch(ANX.sb+'/storage/v1/object/sign/arquivos/'+c,{method:'POST',headers:{...h,'Content-Type':'application/json'},body:JSON.stringify({expiresIn:3600})}); const j=await r.json(); if(!j.signedURL) throw new Error('áudio indisponível'); const u=ANX.sb+'/storage/v1'+j.signedURL; AUT_URL[c]={u,em:Date.now()}; return u}
+const autDur=s=>{s=Math.round(+s||0); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+const autDurArq=f=>new Promise(res=>{try{const u=URL.createObjectURL(f), a=new Audio(); let ok=0; const fim=v=>{if(ok++) return; URL.revokeObjectURL(u); res(isFinite(v)&&v>0?Math.round(v):0)}; a.preload='metadata'; a.onloadedmetadata=()=>fim(a.duration); a.onerror=()=>fim(0); setTimeout(()=>fim(0),4000); a.src=u}catch(_){res(0)}});
 /* grava dados.aut lendo o dados atual da base (não apaga o que outra tela mudou) */
 async function autGravarDb(o,fn){const [rw]=await api(`orcamentos?select=dados&id=eq.${encodeURIComponent(o.id)}`).catch(()=>[]); const d=(rw&&rw.dados)||o.dados||{};
-  const a={...(d.aut||{})}; a.prints=[...(a.prints||[])]; fn(a); a.por=meuNome()||(sess&&sess.email)||''; a.em=new Date().toISOString();
-  const nd={...d,aut:(String(a.txt||'').trim()||a.prints.length)?a:null}; await api(`orcamentos?id=eq.${encodeURIComponent(o.id)}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({dados:nd})}); o.dados=nd; return nd.aut}
+  const a={...(d.aut||{})}; a.prints=[...(a.prints||[])]; a.audios=[...(a.audios||[])]; fn(a); if(!a.audios.length) delete a.audios; a.por=meuNome()||(sess&&sess.email)||''; a.em=new Date().toISOString();
+  const nd={...d,aut:(String(a.txt||'').trim()||a.prints.length||(a.audios||[]).length)?a:null}; await api(`orcamentos?id=eq.${encodeURIComponent(o.id)}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({dados:nd})}); o.dados=nd; return nd.aut}
 const autOpDb=o=>({id:()=>o.id,aut:()=>(o.dados||{}).aut,oc:()=>(o.dados||{}).oc,salvar:fn=>autGravarDb(o,fn)});
 /* caixa "Autorização do comprador": op = {id(), garantir()?, aut(), oc(), salvar(fn), onMuda(tem)?} */
 function autBox(box,op){if(!box) return; box.classList.add('autb');
   const S=t=>{const s=box.querySelector('[data-auts]'); if(s) s.textContent=t||''};
-  const pinta=async()=>{const a=op.aut()||{}; const P=a.prints||[]; const tem=!!(String(a.txt||'').trim()||P.length); const oc=String((op.oc&&op.oc())||'').trim();
+  const pinta=async()=>{const a=op.aut()||{}; const P=a.prints||[], A=a.audios||[]; const tem=!!(String(a.txt||'').trim()||P.length||A.length); const oc=String((op.oc&&op.oc())||'').trim();
     box.classList.toggle('autb-ok',tem); box.classList.toggle('autb-falta',!tem&&!oc);
-    box.innerHTML=`<div class="autb-h"><b>✍ Autorização do comprador</b>${tem?'<span class="autb-sel">✅ guardada</span>':oc?`<small class="hint">tem O.C. ${esc(oc)}: opcional</small>`:'<small class="autb-av">sem O.C.? guarde aqui o “pode mandar” do comprador</small>'}<button type="button" class="chip autb-g" data-autg>❓ Como tirar o print</button></div>
-     ${tem?`<div class="autb-l">${P.map((p,i)=>`<span class="autb-p"><img data-autv="${i}" alt="Print da autorização"><button type="button" data-autdp="${i}" title="Tirar este print" aria-label="Tirar este print">✕</button></span>`).join('')}${a.txt?`<blockquote class="autb-t">${esc(a.txt)}<button type="button" data-autdt title="Tirar o texto" aria-label="Tirar o texto">✕</button></blockquote>`:''}</div><small class="hint">Guardada por ${esc(a.por||'—')} em ${autQuando(a)}</small>`:''}
+    box.innerHTML=`<div class="autb-h"><b>✍ Autorização do comprador</b>${tem?'<span class="autb-sel">✅ guardada</span>':oc?`<small class="hint">tem O.C. ${esc(oc)}: opcional</small>`:'<small class="autb-av">sem O.C.? guarde aqui o “pode mandar” do comprador (print, texto ou áudio)</small>'}<button type="button" class="chip autb-g" data-autg>❓ Como guardar</button></div>
+     ${tem?`<div class="autb-l">${P.map((p,i)=>`<span class="autb-p"><img data-autv="${i}" alt="Print da autorização"><button type="button" data-autdp="${i}" title="Tirar este print" aria-label="Tirar este print">✕</button></span>`).join('')}${a.txt?`<blockquote class="autb-t">${esc(a.txt)}<button type="button" data-autdt title="Tirar o texto" aria-label="Tirar o texto">✕</button></blockquote>`:''}</div>${A.length?`<div class="autb-as">${A.map((x,i)=>`<div class="autb-au"><span class="autb-ai" aria-hidden="true">🎙</span><div class="autb-am"><audio controls preload="none" data-auta="${i}"></audio><small class="hint">${x.g?'Gravado no Sistema':'Áudio enviado'}${x.s?' · '+autDur(x.s):''} · <a href="#" data-autab="${i}">abrir/baixar</a></small></div><button type="button" data-autda="${i}" title="Tirar este áudio" aria-label="Tirar este áudio">✕</button></div>`).join('')}</div>`:''}<small class="hint">Guardada por ${esc(a.por||'—')} em ${autQuando(a)}</small>`:''}
      <textarea data-autt rows="2" placeholder="${tem?'Para juntar outro print ou texto: clique aqui e aperte Ctrl+V':'Clique aqui e aperte Ctrl+V para colar o print · ou cole o texto da conversa'}"></textarea>
-     <div class="row autb-b"><button type="button" class="btn sm" data-autsv hidden>✓ Guardar texto</button><button type="button" class="chip" data-autcl>📋 Colar print</button><label class="chip">🖼 Escolher print<input type="file" accept="image/*" data-autf hidden></label><small data-auts class="hint"></small></div>`;
+     <div class="row autb-b"><button type="button" class="btn sm" data-autsv hidden>✓ Guardar texto</button><button type="button" class="chip" data-autcl>📋 Colar print</button><label class="chip">🖼 Escolher print<input type="file" accept="image/*" data-autf hidden></label>${AUT_PODE_GRAVAR()?'<button type="button" class="chip" data-autrec>🎙 Gravar áudio</button>':''}<label class="chip">🎵 Enviar áudio<input type="file" accept="audio/*,.opus,.ogg,.oga,.m4a,.aac,.mp3,.amr,.wav,.3gp" data-autfa hidden></label><small data-auts class="hint"></small></div>
+     <div class="autb-rec" data-autrecp${rec?'':' hidden'}><span class="autb-dot" aria-hidden="true"></span><b data-autrt>${rec?autDur((Date.now()-rec.t0)/1000):'0:00'}</b><span class="autb-rt">Gravando… deixe o comprador no viva-voz ou toque o áudio perto do microfone</span><button type="button" class="btn sm" data-autrs>⏹ Parar e guardar</button><button type="button" class="chip" data-autrx>Cancelar</button></div>`;
     if(op.onMuda) op.onMuda(tem);
+    A.forEach(async(x,i)=>{try{const u=await autUrl(x.c); const el=box.querySelector(`[data-auta="${i}"]`); if(el) el.src=u}catch(e){}});
     if(P.length){const id=op.id(); if(id){try{const l=await anxListar(id,true); P.forEach((p,i)=>{const x=l.find(y=>y.caminho===p.c); const im=box.querySelector(`[data-autv="${i}"]`); if(im&&x&&x.mini) im.src=x.mini})}catch(e){}}}};
+  let rec=null;
   const idOk=async()=>{let id=op.id(); if(!id&&op.garantir) id=await op.garantir(); if(!id) throw new Error('salve o orçamento antes'); return id};
   const subir=async fs=>{fs=fs.filter(f=>f&&/^image\//.test(f.type||'image/png')); if(!fs.length) return; S('Guardando o print…');
     try{const id=await idOk(); const up=[]; for(const f of fs) up.push(await autSubir(id,f)); await op.salvar(a=>{a.prints.push(...up)}); toast('Print da autorização guardado ✓'); await pinta()}catch(e){S(''); toast('Não consegui guardar o print: '+e.message)}};
   const texto=async t=>{t=String(t||'').trim(); if(!t) return; S('Guardando…'); try{await idOk(); await op.salvar(a=>{a.txt=a.txt?a.txt+'\n\n'+t:t}); toast('Autorização guardada ✓'); await pinta()}catch(e){S(''); toast('Não consegui guardar: '+e.message)}};
-  box._autCola=e=>{const cd=e.clipboardData; if(!cd) return false; const fs=[...(cd.files||[])].filter(f=>/^image\//.test(f.type));
+  const subirAudio=async(fs,dur)=>{fs=fs.filter(autEhAudio); if(!fs.length) return toast('Escolha um arquivo de áudio (do WhatsApp: .opus/.ogg; do iPhone: .m4a).'); S('Guardando o áudio…');
+    try{const id=await idOk(); const up=[]; for(const f of fs){const s=dur!=null?dur:await autDurArq(f); up.push({...await autSubir(id,f),s,...(dur!=null?{g:1}:{})})} await op.salvar(a=>{a.audios.push(...up)}); toast('Áudio da autorização guardado ✓'); await pinta()}catch(e){S(''); toast('Não consegui guardar o áudio: '+e.message)}};
+  const mostraRec=on=>{const p=box.querySelector('[data-autrecp]'); if(p) p.hidden=!on; const b=box.querySelector('[data-autrec]'); if(b) b.disabled=on};
+  const parar=cancela=>{if(!rec) return; rec.cancel=!!cancela; try{rec.mr.state!=='inactive'?rec.mr.stop():rec.mr.onstop()}catch(_){}};
+  const gravar=async()=>{if(rec) return; let st; try{st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}catch(e){return toast('Não consegui usar o microfone. Libere o microfone para o Sistema no navegador (cadeado ao lado do endereço).')}
+    const mt=['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/mp4','audio/webm'].find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||'';
+    let mr; try{mr=new MediaRecorder(st,mt?{mimeType:mt,audioBitsPerSecond:32000}:{})}catch(e){st.getTracks().forEach(t=>t.stop()); return toast('Este navegador não grava áudio. Use 🎵 Enviar áudio.')}
+    const ch=[], t0=Date.now(); rec={mr,st,t0,cancel:false};
+    rec.tm=setInterval(()=>{if(!rec) return; if(!box.isConnected) return parar(true); const sec=(Date.now()-t0)/1000; const el=box.querySelector('[data-autrt]'); if(el) el.textContent=autDur(sec); if(sec>=AUT_REC_MAX){toast('Gravação parou sozinha em '+autDur(AUT_REC_MAX)); parar()}},500);
+    mr.ondataavailable=e=>{if(e.data&&e.data.size) ch.push(e.data)};
+    mr.onstop=()=>{const r=rec; if(!r) return; rec=null; clearInterval(r.tm); st.getTracks().forEach(t=>t.stop()); mostraRec(false); if(r.cancel||!ch.length) return;
+      const ty=String(mr.mimeType||mt||'audio/webm').split(';')[0]; subirAudio([new File(ch,'gravacao.'+(/mp4/.test(ty)?'m4a':/ogg/.test(ty)?'ogg':'webm'),{type:ty})],Math.max(1,Math.round((Date.now()-r.t0)/1000)))};
+    mr.start(1000); mostraRec(true)};
+  box._autCola=e=>{const cd=e.clipboardData; if(!cd) return false; const fa=[...(cd.files||[])].filter(autEhAudio); if(fa.length){e.preventDefault(); subirAudio(fa); return true} const fs=[...(cd.files||[])].filter(f=>/^image\//.test(f.type));
     if(!fs.length) for(const it of [...(cd.items||[])]) if(it.kind==='file'&&/^image\//.test(it.type)){const f=it.getAsFile(); if(f) fs.push(f)}
     if(fs.length){e.preventDefault(); subir(fs); return true} return false};
   box._autTexto=texto; box._pinta=pinta;
   box.addEventListener('paste',e=>{e.stopPropagation(); if(box._autCola(e)) return; const ta=e.target.closest&&e.target.closest('[data-autt]');
     if(!ta){const t=e.clipboardData&&e.clipboardData.getData('text'); if(t){e.preventDefault(); texto(t)}} else setTimeout(()=>{const b=box.querySelector('[data-autsv]'); if(b) b.hidden=!ta.value.trim()},0)});
   box.addEventListener('input',e=>{e.stopPropagation(); if(e.target.matches('[data-autt]')){const b=box.querySelector('[data-autsv]'); if(b) b.hidden=!e.target.value.trim()}});
-  box.addEventListener('change',e=>{e.stopPropagation(); if(e.target.matches('[data-autf]')){const fs=[...e.target.files]; e.target.value=''; subir(fs)}});
+  box.addEventListener('change',e=>{e.stopPropagation(); if(e.target.matches('[data-autf]')){const fs=[...e.target.files]; e.target.value=''; subir(fs)} if(e.target.matches('[data-autfa]')){const fs=[...e.target.files]; e.target.value=''; subirAudio(fs)}});
+  box.addEventListener('dragover',e=>{if([...((e.dataTransfer||{}).types||[])].includes('Files')){e.preventDefault(); box.classList.add('autb-drop')}});
+  box.addEventListener('dragleave',e=>{if(!box.contains(e.relatedTarget)) box.classList.remove('autb-drop')});
+  box.addEventListener('drop',e=>{const fs=[...((e.dataTransfer||{}).files||[])]; if(!fs.length) return; e.preventDefault(); e.stopPropagation(); box.classList.remove('autb-drop'); const fa=fs.filter(autEhAudio), fi=fs.filter(f=>/^image\//.test(f.type)); if(fa.length) subirAudio(fa); if(fi.length) subir(fi)});
   box.addEventListener('click',async e=>{const t=e.target; if(t.closest('label')){e.stopPropagation(); return}
     if(t.closest('[data-autg]')){e.preventDefault(); e.stopPropagation(); return autGuia()}
     if(t.closest('[data-autsv]')){e.stopPropagation(); return texto(box.querySelector('[data-autt]').value)}
@@ -5514,12 +5545,17 @@ function autBox(box,op){if(!box) return; box.classList.add('autb');
         toast('Não achei print copiado. Tire o print e toque em Copiar, ou use 🖼 Escolher print.')}catch(_){toast('Não deu para colar por este botão: toque e segure no campo e escolha Colar, ou use 🖼 Escolher print.')} return}
     const im=t.closest('[data-autv]'); if(im){e.stopPropagation(); const p=((op.aut()||{}).prints||[])[+im.dataset.autv]; if(p) anxAbrir(p.c); return}
     const dp=t.closest('[data-autdp]'); if(dp){e.stopPropagation(); if(!confirm('Tirar este print da autorização? (ele continua nos anexos do pedido)')) return; const k=+dp.dataset.autdp; try{await op.salvar(a=>{a.prints.splice(k,1)}); pinta()}catch(er){toast(er.message)} return}
+    if(t.closest('[data-autrec]')){e.stopPropagation(); return gravar()}
+    if(t.closest('[data-autrs]')){e.stopPropagation(); return parar()}
+    if(t.closest('[data-autrx]')){e.stopPropagation(); return parar(true)}
+    const ab=t.closest('[data-autab]'); if(ab){e.preventDefault(); e.stopPropagation(); const x=((op.aut()||{}).audios||[])[+ab.dataset.autab]; if(x) anxAbrir(x.c); return}
+    const da=t.closest('[data-autda]'); if(da){e.stopPropagation(); if(!confirm('Tirar este áudio da autorização? (ele continua nos anexos do pedido)')) return; const k=+da.dataset.autda; try{await op.salvar(a=>{a.audios.splice(k,1)}); pinta()}catch(er){toast(er.message)} return}
     if(t.closest('[data-autdt]')){e.stopPropagation(); if(!confirm('Tirar o texto da autorização?')) return; try{await op.salvar(a=>{a.txt=''}); pinta()}catch(er){toast(er.message)} return}
     if(t.closest('.autb')) e.stopPropagation()});
   pinta(); return box}
 /* aviso ao aprovar/transmitir sem O.C. e sem autorização: só orienta, não trava */
 function autAviso(op){return new Promise(res=>{const p=document.createElement('div'); p.className='ov'; p.style.zIndex=65;
-  p.innerHTML=`<div class="sh grid autav"><b class="warn" style="font-size:19px">⚠ Este pedido não tem O.C. nem autorização do comprador</b><p style="margin:0">Cole aqui o print da conversa em que o comprador autorizou (ou o texto dele). Fica guardado no pedido com quem guardou, a data e a hora.</p>
+  p.innerHTML=`<div class="sh grid autav"><b class="warn" style="font-size:19px">⚠ Este pedido não tem O.C. nem autorização do comprador</b><p style="margin:0">Cole aqui o print da conversa em que o comprador autorizou (ou o texto dele), ou guarde o áudio dele (🎵 Enviar áudio ou 🎙 Gravar áudio). Fica guardado no pedido com quem guardou, a data e a hora.</p>
    <div class="autmini"><div><b>💻 No computador</b><ol><li><kbd class="autk">⊞ Win</kbd> + <kbd class="autk">Shift</kbd> + <kbd class="autk">S</kbd></li><li>Arraste em volta da mensagem do comprador</li><li>Volte aqui e aperte <kbd class="autk">Ctrl</kbd> + <kbd class="autk">V</kbd></li></ol></div><div><b>📱 No celular</b><ol><li>Tire o print da conversa (botões do aparelho)</li><li>Toque em 📋 Colar print ou 🖼 Escolher print</li></ol></div></div>
    <div data-autbx></div>
    <div class="row"><button class="btn ghost" data-autok>Continuar sem autorização</button><button class="chip" data-autg2>📸 Passo a passo com figuras</button></div></div>`;
@@ -5554,6 +5590,7 @@ function autGuia(){const p=document.createElement('div'); p.className='ov'; p.st
    <div class="row"><button class="chip${pc?' on':''}" data-gt="pc">💻 Computador</button><button class="chip${pc?'':' on'}" data-gt="cel">📱 Celular</button></div>
    <ol class="autst" data-gp="pc"${pc?'':' hidden'}>${passo(1,'Abra a conversa (WhatsApp ou e-mail) em que o comprador autorizou o pedido.',AUT_IL.chat(false))}${passo(2,'Aperte juntas as teclas <b>Windows + Shift + S</b>. A tela escurece e o mouse vira uma cruz.',AUT_IL.teclas)}${passo(3,'Clique e arraste em volta da mensagem do comprador. O print vai sozinho para a memória do computador.',AUT_IL.chat(true))}${passo(4,'Volte ao Sistema, clique no campo <b>Autorização do comprador</b> do pedido e aperte <b>Ctrl + V</b>. Pronto!',AUT_IL.colar)}</ol>
    <ol class="autst" data-gp="cel"${pc?' hidden':''}>${passo(1,'Na conversa do WhatsApp, tire o print.<br><b>iPhone:</b> botão lateral + aumentar volume.<br><b>Android:</b> liga/desliga + diminuir volume.',AUT_IL.cel)}${passo(2,'No Sistema, abra o pedido e toque em <b>🖼 Escolher print</b>. Escolha o print na galeria.',AUT_IL.escolher)}${passo(3,'Copiou o print ou a mensagem? Toque em <b>📋 Colar print</b> ou toque e segure no campo e escolha <b>Colar</b>.','')}${passo(4,'<b>Android com o Sistema instalado:</b> no print ou na mensagem, toque em <b>Compartilhar › Chamae</b> e escolha o pedido.','')}</ol>
+   <div class="card" style="background:var(--surface2)"><b>🎙 Autorizou por áudio?</b><div class="hint"><b>Celular:</b> no WhatsApp, toque e segure o áudio do comprador › <b>Compartilhar</b> (ou ⋮ › Compartilhar) › salve no aparelho e, no pedido, toque em <b>🎵 Enviar áudio</b>. No Android com o Sistema instalado dá para escolher <b>Chamae</b> direto no Compartilhar.<br><b>Computador (WhatsApp Web):</b> passe o mouse no áudio › seta ▾ › <b>Baixar</b>, e arraste o arquivo para o campo ou use <b>🎵 Enviar áudio</b>.<br><b>Ligação ou áudio em outro aparelho:</b> toque em <b>🎙 Gravar áudio</b>, deixe no viva-voz e aperte <b>⏹ Parar e guardar</b> (até 5 minutos).</div></div>
    <div class="card" style="background:var(--surface2)"><b>💬 Dá para usar o texto também</b><div class="hint">Selecione a mensagem do comprador, copie (Ctrl + C ou segurar › Copiar) e cole no mesmo campo. O Sistema grava o texto, quem guardou, a data e a hora.</div></div>
    <button class="btn" data-x>Entendi</button></div>`;
   document.body.appendChild(p);
@@ -5565,14 +5602,14 @@ async function autCompartilhado(){if(!/[?&]compartilhado=1/.test(location.search
   if(!f&&!txt) return; const ur=f?URL.createObjectURL(f):'';
   const p=document.createElement('div'); p.className='ov'; p.style.zIndex=66;
   p.innerHTML=`<div class="sh grid"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><b style="font-size:19px">✍ De qual pedido é esta autorização?</b><button class="chip" data-x>✕</button></div>
-   <div class="autb-l">${ur?`<span class="autb-p"><img src="${ur}" alt="Print compartilhado"></span>`:''}${txt?`<blockquote class="autb-t">${esc(txt.slice(0,400))}</blockquote>`:''}</div>
+   <div class="autb-l">${ur?(autEhAudio(f)?`<audio controls src="${ur}" style="max-width:100%"></audio>`:`<span class="autb-p"><img src="${ur}" alt="Print compartilhado"></span>`):''}${txt?`<blockquote class="autb-t">${esc(txt.slice(0,400))}</blockquote>`:''}</div>
    <input id="autq" type="search" placeholder="🔍 Buscar cliente" autocomplete="off"><div id="autls" class="grid" style="gap:6px"><p class="hint">Carregando…</p></div></div>`;
   document.body.appendChild(p); let O=[];
   const lista=async q=>{const b=$('#autls'); try{const qq=String(q||'').replace(/[(),*]/g,' ').trim(); O=await api(`orcamentos?select=id,cliente,app,total,status,situacao,dados,atualizado_em&order=atualizado_em.desc&limit=40${qq?'&cliente=ilike.*'+encodeURIComponent(qq)+'*':'&user_id=eq.'+sess.uid}`)}catch(e){O=[]}
     O=O.filter(o=>stOf(o)!=='cancelado'); b.innerHTML=O.map(o=>`<button class="fcl" data-aq="${esc(o.id)}"><span class="fcl-t">${repIcon((o.dados&&o.dados.rep)||o.app,20)}<span><b>${esc(o.cliente||'Sem cliente')}</b><br><small class="hint">${esc(repName((o.dados&&o.dados.rep)||o.app))} · ${new Date(o.atualizado_em).toLocaleDateString('pt-BR')}${o.dados&&o.dados.num?' · Nº '+esc(o.dados.num):''}</small></span></span><span class="fcl-v"><b>${brl(o.total)}</b>${stPill(stOf(o))}${autFalta(o)?AUT_TAG:''}</span></button>`).join('')||'<p class="hint">Nenhum orçamento encontrado. Busque pelo nome do cliente.</p>'};
   lista(''); let tm; p.querySelector('#autq').oninput=e=>{clearTimeout(tm); tm=setTimeout(()=>lista(e.target.value),350)};
   p.onclick=async e=>{if(e.target===p||e.target.closest('[data-x]')){p.remove(); return} const b=e.target.closest('[data-aq]'); if(!b) return; const o=O.find(x=>x.id===b.dataset.aq); if(!o) return; b.disabled=true; b.style.opacity=.6;
-    try{let up=null; if(f) up=await autSubir(o.id,f); await autGravarDb(o,a=>{if(up) a.prints.push(up); if(txt&&!f) a.txt=a.txt?a.txt+'\n\n'+txt:txt}); toast('Autorização guardada no pedido de '+(o.cliente||'cliente')+' ✓'); p.remove(); detOrc(o.id)}catch(er){b.disabled=false; b.style.opacity=1; toast('Não consegui guardar: '+er.message)}}}
+    try{let up=null; if(f) up=await autSubir(o.id,f); const sd=f&&autEhAudio(f)?await autDurArq(f):0; await autGravarDb(o,a=>{if(up) (autEhAudio(f)?a.audios.push({...up,s:sd}):a.prints.push(up)); if(txt&&!f) a.txt=a.txt?a.txt+'\n\n'+txt:txt}); toast('Autorização guardada no pedido de '+(o.cliente||'cliente')+' ✓'); p.remove(); detOrc(o.id)}catch(er){b.disabled=false; b.style.opacity=1; toast('Não consegui guardar: '+er.message)}}}
 
 async function transmitir(o){const L2=await linhasOrc(o); fixTotOrc(o); const d=o.dados||{}; const c=d.cli||{}; const rep=d.rep||o.app; await reps(); const CF=await catalog(rep).catch(()=>[]); await mapaFotos([rep]); const FT=L2.map(l=>fotoLinha(rep,CF,l)); const R=(REPS||[]).find(x=>x.id===rep)||{}; const portal=(R.regras||{}).portal||''; const ofx=await obsFixaDe(rep,o.cnpj||c.cnpj)||d.obs_fixa||''; const avTxt=[ofx?'📌 Observação fixa do cliente:\n'+ofx:'',d.obs?'Observação deste pedido:\n'+d.obs:''].filter(Boolean).join('\n\n');
   let cad=null; if(o.cnpj){try{cad=(await api(`clientes?select=*&cnpj=eq.${o.cnpj}`))[0]}catch(e){}}

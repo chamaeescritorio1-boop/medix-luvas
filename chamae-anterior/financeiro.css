@@ -10,3 +10,6 @@
 .rec-tipo .chip{flex:1;justify-content:center;text-align:center;padding:10px}
 @media(max-width:760px){.ffil-top{grid-template-columns:1fr 1fr}.ffil-q{grid-column:1/-1}.ffil-mais>.ffil-top{grid-template-columns:1fr}.rec-top{grid-template-columns:1fr}.rec-top .row{justify-content:flex-end}}
 .fdrag{outline:2px dashed var(--accent);outline-offset:4px;border-radius:12px}
+/* Painel visual (02/12/2026) */
+.fgraf{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
+@media(max-width:760px){.fgraf{grid-template-columns:1fr}}

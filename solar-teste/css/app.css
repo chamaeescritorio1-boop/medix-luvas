@@ -627,3 +627,5 @@ details.dobra > .painel { border: 0; background: none; box-shadow: none; padding
 .t3-passo-enc { margin: 6px 0; padding: 8px 10px; border-radius: 10px; background: #ff3df01a; border: 1px solid #ff3df066; }
 .t3-incl { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .t3-incl .t3-chip { padding: 3px 8px; font-size: 11px; }
+.t3-local { display: grid; gap: 6px; margin: 6px 0; padding: 8px 10px; border-radius: 10px; background: #3db4ff14; border: 1px solid #3db4ff55; }
+.t3-local.ruim { background: #ff5c5c1a; border-color: #ff5c5c99; }

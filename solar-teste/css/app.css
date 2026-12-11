@@ -612,3 +612,18 @@ details.dobra > .painel { border: 0; background: none; box-shadow: none; padding
   .ficha-acoes .btn:first-child { grid-column: 1 / -1; }
   .ficha-acoes .btn { justify-content: center; text-align: center; }
 }
+/* 3D: vista girada, cartão de escala e norte (dez/2026) */
+.t3-vista { position: absolute; left: 8px; top: 8px; display: flex; gap: 4px; z-index: 2; }
+.t3-vista button { border: 1px solid #ffffff40; background: #0d1426cc; color: #fff; font: 600 12px system-ui; padding: 6px 9px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+.t3-vista button[aria-pressed="true"] { background: var(--sol, #ff8a3d); color: #1a1205; border-color: transparent; }
+.t3-en { border: 1px solid var(--linha-forte); border-radius: 14px; padding: 10px; margin: 6px 0 8px; background: #ffffff06; }
+.t3-en-st { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; font-size: 13px; }
+.t3-en-st .btn { margin-left: auto; }
+.t3-modos3 { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.t3-modos3 button { padding: 10px; }
+.t3-modos3 span { font-size: 22px; }
+.t3-modos button[aria-pressed="true"] { border-color: var(--laranja); background: #ff8a3d1f; }
+.t3-voo { flex-wrap: wrap; gap: 6px 8px; padding: 8px; border-radius: 10px; background: #ffffff08; margin-top: 6px; }
+.t3-passo-enc { margin: 6px 0; padding: 8px 10px; border-radius: 10px; background: #ff3df01a; border: 1px solid #ff3df066; }
+.t3-incl { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.t3-incl .t3-chip { padding: 3px 8px; font-size: 11px; }

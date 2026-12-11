@@ -131,6 +131,18 @@ function descPara(bruto: number, pu: number) {
   }
   return best;
 }
+// corta pelo tamanho em bytes (UTF-8), que nunca é menor que o número de letras: serve se o Oracle contar letras ou bytes
+const OBS_MAX = 600;
+function cortarObs(t: string, max: number) {
+  const enc = new TextEncoder();
+  if (enc.encode(t).length <= max) return t;
+  let out = '';
+  for (const ch of t) {
+    if (enc.encode(out + ch + '…').length > max) break;
+    out += ch;
+  }
+  return out.trimEnd() + '…';
+}
 const ocValida = (s: string) => /^[^\s\-\/]+[\-\/ ]\d+$/.test(s.trim());
 
 type Linha = { cod: string; qt: number; pu?: number; ptab?: number; desc?: string };
@@ -240,12 +252,18 @@ async function criarORV(o: any) {
       const oc = String(d.oc || '').trim();
       const docCliente = oc && ocValida(oc) ? oc : '';
       if (oc && !docCliente) avisos.push(`OC "${oc}" fora do formato da Sigma (texto-número); foi na observação`);
-      const obs = [
+      // a Sigma aceita no máximo 600 no campo da observação (PET105_OBSERVACAO); o cabeçalho (nº, vendedor, OC) vai sempre
+      // inteiro na frente e a observação do orçamento é cortada no que sobrar (OC da Copercana com 1.431 caracteres deu ORA-12899)
+      const cab = [
         `Orçamento Sistema Chamae${d.num ? ' nº ' + d.num : ''}`,
         d.vend ? 'Vendedor: ' + d.vend : '',
         oc && !docCliente ? 'OC do cliente: ' + oc : '',
-        d.obs ? String(d.obs) : '',
-      ].filter(Boolean).join(' · ').slice(0, 900);
+      ].filter(Boolean).join(' · ');
+      const obsOrc = String(d.obs || '').replace(/\s*\n\s*/g, ' / ').replace(/[ \t]+/g, ' ').trim();
+      const obs = cortarObs(obsOrc ? cab + ' · ' + obsOrc : cab, OBS_MAX);
+      if (obs.length < (obsOrc ? cab.length + 3 + obsOrc.length : cab.length)) {
+        avisos.push(`Observação do orçamento grande demais para a Sigma (máx. ${OBS_MAX}); foi cortada, conferir o final no portal`);
+      }
       const corpo4 = {
         condpgto: String(cond), transporte: '', redespacho: '',
         tipoFrete: String(r3.Frete?.TipoFrete ?? 0), valorFrete: 0, valorRateio: 0,

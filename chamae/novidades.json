@@ -1,6 +1,7 @@
 {
  "_como_usar": "Mais nova primeiro. id = AAAAMMDD + nn (maior = mais novo). tipo: novo | correcao. gestor:true = só gestor vê. Toda mudança publicada no Sistema ganha uma linha aqui.",
  "itens": [
+  {"data":"2026-12-11","titulo":"Marcon: famílias dos produtos corrigidas","texto":"As famílias (filtros) da Marcon seguem agora as categorias do site da fábrica. Ex.: o 4112 (posicionador de pneus) saiu de Movimentação de carga e foi para Hidráulicos e elevação; carros de bebida, gás e tambor foram para Movimentação de carga; nova família Máquinas e ferramentas (Linha Prátika).","tipo":"correcao","id":"2026121192"},
   {"data":"2026-12-11","titulo":"Ultra Safe: nome do produto em destaque","texto":"Nos cards da Ultra Safe o nome do equipamento aparece em destaque logo abaixo do código. Cintos, talabartes e conjuntos Rosso agora podem ser vendidos por unidade.","tipo":"novo","id":"2026121191"},
   {"data":"2026-12-11","titulo":"Estoque Sigma e Medix no PDF do orçamento","texto":"O PDF do orçamento da Sigma mostra o estoque disponível de cada item (consulta ao vivo, com a hora). O da Medix mostra Em estoque ou Sem estoque com a previsão de chegada. Dá para desligar na aba PDF do orçamento da representada.","tipo":"novo","id":"2026121190"},
   {"data":"2026-12-11","titulo":"Ultra Safe: Linha Rosso primeiro e fotos","texto":"Na Ultra Safe os produtos ficam em 12 grupos, com a Linha Rosso (linha de entrada) em primeiro. Entraram fotos da linha ToolSafe e o logo nos itens sem foto.","tipo":"novo","id":"2026121110"},

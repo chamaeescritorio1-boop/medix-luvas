@@ -103,3 +103,11 @@ label.f>.row{min-width:0}
 .autb-rt{flex:1 1 180px;font-size:13px;min-width:0}
 .autb.autb-drop{outline:3px dashed var(--accent);outline-offset:2px}
 @keyframes autpis{50%{opacity:.25}}
+
+/* grade igual ao PDF: quadrinhos com o número em cima (faixa clara) e a quantidade embaixo, 12 por linha (11/12) */
+.gbox{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px;max-width:620px;margin-top:5px}
+.gbox span{display:flex;flex-direction:column;align-items:stretch;text-align:center;border:1px solid var(--line);border-radius:4px;overflow:hidden;background:var(--surface)}
+.gbox small{background:#f3f1ee;color:#6b6f7b;font-size:11px;line-height:16px}
+.gbox b{font-size:13px;line-height:20px}
+.gbox-cp{cursor:pointer;border-radius:6px}
+@media(max-width:700px){.gbox{grid-template-columns:repeat(6,36px)}}

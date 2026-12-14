@@ -629,3 +629,8 @@ details.dobra > .painel { border: 0; background: none; box-shadow: none; padding
 .t3-incl .t3-chip { padding: 3px 8px; font-size: 11px; }
 .t3-local { display: grid; gap: 6px; margin: 6px 0; padding: 8px 10px; border-radius: 10px; background: #3db4ff14; border: 1px solid #3db4ff55; }
 .t3-local.ruim { background: #ff5c5c1a; border-color: #ff5c5c99; }
+
+/* Preço: Inversor e Micro lado a lado (14/12/2026) */
+.compo-opcoes { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (min-width: 1000px) { .compo-opcoes.duas { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.compo-opcoes .painel { margin: 0; }

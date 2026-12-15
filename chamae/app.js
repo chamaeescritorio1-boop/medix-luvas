@@ -6605,6 +6605,45 @@ async function finCobrirNFSe(l,pe){if(l.tipo!=='R'||l.categoria!=='comissao'||l.
    ou o dia 1º do mês que está na tela (hoje, se for o mês atual); a conta bancária repete a última usada. */
 let FIN_ULTV=null, FIN_ULTC=null;
 function finVencPadrao(){const mm=`${FST.y}-${String(FST.mo+1).padStart(2,'0')}`, h=hoje(); if(FIN_ULTV&&FIN_ULTV.slice(0,7)===mm) return FIN_ULTV; return h.slice(0,7)===mm?h:mm+'-01'}
+/* Repetição como no Conta Azul (15/12/2026): "A cada N mês(es)/semana(s)/ano(s), X vez(es)", com atalhos e Personalizar,
+   e "vencimento sempre no" mesmo dia / 1º dia / dia X / último dia do mês. Mostra as datas antes de salvar. */
+const FREP_PRE=[['m1x12','Mensal: a cada 1 mês, 12 vezes',{a:1,u:'m',n:12}],['m1x6','Mensal: a cada 1 mês, 6 vezes',{a:1,u:'m',n:6}],['m1x3','Mensal: a cada 1 mês, 3 vezes',{a:1,u:'m',n:3}],['s1x4','Semanal: toda semana, 4 vezes',{a:1,u:'s',n:4}],['q2x6','Quinzenal: a cada 2 semanas, 6 vezes',{a:2,u:'s',n:6}],['m3x4','Trimestral: a cada 3 meses, 4 vezes',{a:3,u:'m',n:4}],['a1x5','Anual: a cada 1 ano, 5 vezes',{a:1,u:'a',n:5}]];
+function finRepHTML(par){return `<div class="grid" data-rep style="gap:8px">
+  <label class="f">Configurações de repetição<select data-rp>${FREP_PRE.map(([k,t])=>`<option value="${k}">${t}</option>`).join('')}<option value="cus">Personalizar…</option></select></label>
+  <div class="row" data-rcus hidden style="gap:8px;flex-wrap:wrap;align-items:flex-end">
+   <label class="f" style="flex:0 0 90px">A cada<input data-ra type="number" min="1" max="24" value="1"></label>
+   <label class="f" style="flex:0 0 140px">&nbsp;<select data-ru><option value="s">semana(s)</option><option value="m" selected>mês(es)</option><option value="a">ano(s)</option></select></label>
+   <label class="f" style="flex:0 0 120px">${par?'Parcelas':'Quantas vezes'}<input data-rn type="number" min="2" max="60" value="12"></label></div>
+  <label class="f" data-rdl>Vencimento sempre no<div class="row" style="gap:8px"><select data-rd style="flex:1"><option value="mesmo">mesmo dia do 1º vencimento</option><option value="1">1º dia do mês</option><option value="x">dia…</option><option value="ult">último dia do mês</option></select><input data-rdx type="number" min="1" max="31" value="10" style="width:80px" hidden></div></label>
+  <p class="hint" data-rprev style="margin:0"></p></div>`}
+function finRepDatas(ve,c,k0=0){const [y,mo,dd]=ve.split('-').map(Number), out=[];
+  for(let k=k0;k<c.n;k++){let d; if(c.u==='s') d=ymd(new Date(Date.UTC(y,mo-1,dd+7*c.a*k)));
+    else{const m=mo-1+k*c.a*(c.u==='a'?12:1), ult=new Date(Date.UTC(y,m+1,0)).getUTCDate(); let dia=dd;
+      if(k>0){if(c.dia==='1') dia=1; else if(c.dia==='ult') dia=ult; else if(c.dia!=='mesmo') dia=+c.dia||dd}
+      d=ymd(new Date(Date.UTC(y,m,Math.min(dia,ult))))}
+    out.push(d)} return out}
+const finMesDif=(a,b)=>(+b.slice(0,4)-+a.slice(0,4))*12+(+b.slice(5,7)-+a.slice(5,7));
+const finAddMes=(d,k)=>{const [y,m]=d.split('-').map(Number); return ymd(new Date(Date.UTC(y,m-1+k,1)))};
+/* liga os campos de repetição dentro de root; getVe/getVal leem o vencimento e o valor atuais; devolve cfg() */
+function finRepWire(root,getVe,getVal,isPar){const q=s=>root.querySelector(s);
+  const cfg=()=>{const p=FREP_PRE.find(x=>x[0]===q('[data-rp]').value), b=p?p[2]:{a:Math.min(24,Math.max(1,+q('[data-ra]').value||1)),u:q('[data-ru]').value,n:Math.min(60,Math.max(2,+q('[data-rn]').value||2))};
+    const ds=q('[data-rd]').value; return {...b,dia:ds==='x'?String(Math.min(31,Math.max(1,+q('[data-rdx]').value||1))):ds}};
+  const upd=()=>{const c=cfg(), ve=getVe(); q('[data-rcus]').hidden=q('[data-rp]').value!=='cus'; q('[data-rdl]').hidden=c.u==='s'; q('[data-rdx]').hidden=q('[data-rd]').value!=='x';
+    if(!ve){q('[data-rprev]').textContent='Escolha o vencimento para ver as datas.'; return} const D=finRepDatas(ve,c), v=getVal(), par=isPar();
+    const vs=v>0?(par?` de ${brl(Math.round(v/c.n*100)/100)}`:` de ${brl(v)}`):'';
+    const lst=D.length<=6?D.map(dbr).join(', '):`${D.slice(0,3).map(dbr).join(', ')} … ${dbr(D[D.length-1])}`;
+    q('[data-rprev]').innerHTML=`🔁 Vai criar <b>${c.n} ${par?'parcelas':'lançamentos'}</b>${vs}: ${lst}`};
+  root.addEventListener('input',upd); root.addEventListener('change',upd); upd(); return {cfg,upd}}
+async function finRepetirExistente(l){const ov=document.createElement('div'); ov.className='ov';
+  ov.innerHTML=`<div class="sh grid"><b style="font-size:18px">🔁 Repetir lançamento</b><p class="hint" style="margin:0">${esc(l.descricao||'')} · ${brl(l.valor)} · vence ${dbr(l.vencimento)}. Este continua como está; os próximos são criados a partir dele, com o mesmo valor, categoria e conta.</p>${finRepHTML(false)}
+   <div class="row"><button class="btn" id="rsv">Criar repetições</button><button class="btn ghost" data-x>Fechar</button></div></div>`;
+  document.body.appendChild(ov); const W=finRepWire(ov,()=>l.vencimento,()=>+l.valor||0,()=>false);
+  ov.onclick=async e=>{const t=e.target; if(t===ov||t.closest('[data-x]')) return ov.remove(); if(t.id!=='rsv') return;
+    try{const c=W.cfg(), D=finRepDatas(l.vencimento,c,1), grupo=l.grupo||'g'+Date.now().toString(36), comp=(l.competencia||l.vencimento).slice(0,7)+'-01';
+      const {id,criado_em,criado_por,pago_em,valor_pago,status,parcela,nfe_id,...base}=l;
+      const rows=D.map(d=>({...base,status:'aberto',grupo,parcela:null,vencimento:d,competencia:finAddMes(comp,finMesDif(l.vencimento,d))}));
+      if(!l.grupo) await api(`${FT()}fin_lancamentos?id=eq.${l.id}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({grupo})});
+      await api(FT()+'fin_lancamentos',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify(rows)}); ov.remove(); toast(`${rows.length} repetições criadas (até ${dbr(D[D.length-1])})`); finView()}catch(err){toast('Erro: '+err.message)}}}
 async function finForm(l0){if(!l0) return; const l={tipo:'P',status:'aberto',...l0}; if(!l.id){if(!l.vencimento) l.vencimento=finVencPadrao(); if(l.conta_id==null&&FIN_ULTC) l.conta_id=FIN_ULTC} const novo=!l.id, tp=l.tipo;
   const ov=document.createElement('div'); ov.className='ov'; const cats=FIN.cats.filter(c=>c.ativa&&c.tipo===tp);
   ov.innerHTML=`<div class="sh grid"><b style="font-size:18px">${novo?'Nova':'Editar'} conta a ${tp==='R'?'receber':'pagar'}</b>
@@ -6614,20 +6653,22 @@ async function finForm(l0){if(!l0) return; const l={tipo:'P',status:'aberto',...
     <label class="f">Conta bancária<select id="fco"><option value="">—</option>${FIN.contas.filter(c=>c.ativa||c.id===l.conta_id).map(c=>`<option value="${c.id}"${c.id===l.conta_id?' selected':''}>${esc(c.nome)}</option>`).join('')}</select></label></div>
    <div class="r2"><label class="f">Valor (R$)<input id="fv" inputmode="decimal" value="${l.valor!=null?String(l.valor).replace('.',','):''}"></label><label class="f">Vencimento<input id="fve" type="date" value="${l.vencimento}"></label></div>
    <div class="r2"><label class="f">Competência (mês da DRE)<input id="fcp" type="month" value="${(l.competencia||l.vencimento).slice(0,7)}"></label>${FSOL()?`<label class="f">Cliente / obra (opcional)<input id="fcli" list="fobras" value="${esc(l.cliente||'')}" placeholder="comece a digitar o nome do cliente" autocomplete="off"><datalist id="fobras"></datalist><span class="hint" id="fclih"></span></label>`:`<label class="f">Representada (opcional)<select id="frp"><option value="">—</option>${(REPS||[]).map(r=>`<option value="${r.id}"${r.id===l.rep?' selected':''}>${esc(r.nome)}</option>`).join('')}</select></label>`}</div>
-   ${novo?`<div class="r2"><label class="f">Essa conta se repete?<select id="frpt"><option value="nao">Não, é uma vez só</option><option value="mes">Sim, todo mês (mesmo valor)</option><option value="par">É parcelada (divide o valor)</option></select></label><label class="f" id="fnl" style="visibility:hidden"><span id="fnt">Por quantos meses?</span><input id="fnv" type="number" min="2" max="60" value="12"></label></div>`:''}
+   ${novo?`<label class="fchk"><input type="checkbox" id="frpc"> 🔁 Repetir lançamento?</label>
+   <div id="frpb" hidden class="grid" style="gap:8px;padding:10px;border:1px solid var(--line);border-radius:12px"><label class="f">Como repete?<select id="frpt"><option value="mes">Mesmo valor em cada vez</option><option value="par">É parcelada (divide o valor)</option></select></label>${finRepHTML(false)}</div>`:''}
    ${l.status==='pago'?`<div class="r2"><label class="f">Baixado em<input id="fpe" type="date" value="${l.pago_em||''}"></label><label class="f">Valor baixado<input id="fvp" inputmode="decimal" value="${String(l.valor_pago??'').replace('.',',')}"></label></div>`:''}
    <label class="f">Observação<textarea id="fob" rows="2">${esc(l.obs||'')}</textarea></label>
-   ${novo?`<label class="f" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="fjp" ${l.jp?'checked':''} style="width:auto"> ✅ Já está ${tp==='R'?'recebido':'pago'} (baixa na data do vencimento; nas parcelas, só as que já venceram)</label>`:''}
-   <div class="row"><button class="btn" id="fsv">Salvar</button>${novo?'<button class="btn ghost" id="fsv2" title="Salva e já abre outra conta com a mesma data e conta bancária">Salvar e lançar outra</button>':''}${!novo&&l.status==='aberto'?`<button class="btn ghost" id="fbx">✓ Baixar</button>`:''}${!novo&&l.status==='pago'?`<button class="btn ghost" id="frc">🧾 Emitir recibo</button><button class="btn ghost" id="fest">Desfazer baixa</button>`:''}${!novo&&l.status!=='cancelado'?`<button class="btn ghost" id="fcan">Cancelar lançamento</button>`:''}${!novo?`<button class="btn ghost" id="fdel" style="color:var(--bad)">Excluir</button>`:''}<button class="btn ghost" data-x>Fechar</button></div></div>`;
+   ${novo?`<label class="fchk"><input type="checkbox" id="fjp" ${l.jp?'checked':''}> ✅ Já está ${tp==='R'?'recebido':'pago'} (baixa na data do vencimento; nas parcelas, só as que já venceram)</label>`:''}
+   <div class="row"><button class="btn" id="fsv">Salvar</button>${novo?'<button class="btn ghost" id="fsv2" title="Salva e já abre outra conta com a mesma data e conta bancária">Salvar e lançar outra</button>':''}${!novo&&l.status==='aberto'?`<button class="btn ghost" id="fbx">✓ Baixar</button>`:''}${!novo&&!l.nfe_id&&l.status!=='cancelado'?`<button class="btn ghost" id="frep" title="Cria os próximos meses/vezes a partir deste lançamento">🔁 Repetir</button>`:''}${!novo&&l.status==='pago'?`<button class="btn ghost" id="frc">🧾 Emitir recibo</button><button class="btn ghost" id="fest">Desfazer baixa</button>`:''}${!novo&&l.status!=='cancelado'?`<button class="btn ghost" id="fcan">Cancelar lançamento</button>`:''}${!novo?`<button class="btn ghost" id="fdel" style="color:var(--bad)">Excluir</button>`:''}<button class="btn ghost" data-x>Fechar</button></div></div>`;
   document.body.appendChild(ov); const q=s=>ov.querySelector(s); const fim=m_=>{ov.remove(); toast(m_); finView()};
-  if(q('#frpt')) q('#frpt').onchange=()=>{const v=q('#frpt').value; q('#fnl').style.visibility=v==='nao'?'hidden':'visible'; q('#fnt').textContent=v==='par'?'Em quantas parcelas?':'Por quantos meses?'};
+  const RW=q('#frpb')?finRepWire(q('#frpb'),()=>q('#fve').value,()=>lerNumBR(q('#fv').value),()=>q('#frpt').value==='par'):null;
+  if(RW){q('#frpc').onchange=()=>{q('#frpb').hidden=!q('#frpc').checked; RW.upd()}; q('#fve').addEventListener('change',RW.upd); q('#fv').addEventListener('input',RW.upd)}
   if(q('#fcli')) finObras().then(O=>{const d=q('#fobras'); if(!d) return; d.innerHTML=O.map(v=>`<option value="${esc(v.nome+' · '+v.codigo)}">${dbr(v.data)} · ${esc(v.cidade||'')} · ${brl(v.valor)}</option>`).join('');
     const ver=()=>{const s=q('#fcli').value, ok=O.some(v=>s.includes(v.codigo)); q('#fclih').textContent=s?(ok?'✓ ligado à obra':'sem obra ligada: escolha da lista para ligar à venda'):''}; q('#fcli').oninput=ver; ver()});
   let catMexeu=!!l.categoria, tSug; q('#fc').onchange=()=>{catMexeu=true; q('#fcsug').textContent=''};
   q('#fd').oninput=()=>{if(catMexeu) return; clearTimeout(tSug); tSug=setTimeout(async()=>{const s=await finSugCat(q('#fd').value,tp); if(catMexeu||!s||!ov.isConnected) return; q('#fc').value=s.id; q('#fcsug').textContent='· sugerida '+s.por+' (confira)'},350)};
   let cpMexeu=false; q('#fcp').oninput=()=>cpMexeu=true; q('#fve').onchange=()=>{if(!cpMexeu&&q('#fve').value) q('#fcp').value=q('#fve').value.slice(0,7)};
   ov.onclick=async e=>{const t=e.target; if(t===ov||t.closest('[data-x]')) return ov.remove();
-    try{if(t.id==='fbx'){ov.remove(); return finBaixa(l)} if(t.id==='frc'){ov.remove(); return recForm(recDeLanc(l))}
+    try{if(t.id==='fbx'){ov.remove(); return finBaixa(l)} if(t.id==='frep'){ov.remove(); return finRepetirExistente(l)} if(t.id==='frc'){ov.remove(); return recForm(recDeLanc(l))}
       if(t.id==='fest'){await api(`${FT()}fin_lancamentos?id=eq.${l.id}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({status:'aberto',pago_em:null,valor_pago:null})}); return fim('Baixa desfeita')}
       if(t.id==='fcan'){await api(`${FT()}fin_lancamentos?id=eq.${l.id}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({status:'cancelado'})}); return fim('Lançamento cancelado')}
       if(t.id==='fdel'){if(!confirm('Excluir este lançamento?'+(l.grupo?' (só este; os outros meses/parcelas continuam)':''))) return; await api(`${FT()}fin_lancamentos?id=eq.${l.id}`,{method:'DELETE'}); return fim('Excluído')}
@@ -6635,9 +6676,8 @@ async function finForm(l0){if(!l0) return; const l={tipo:'P',status:'aberto',...
       const base={tipo:tp,descricao:desc,categoria:q('#fc').value||null,valor:val,vencimento:ve,competencia:(q('#fcp').value||ve.slice(0,7))+'-01',conta_id:+q('#fco').value||null,rep:q('#frp')?q('#frp').value||null:null,...(q('#fcli')?{cliente:q('#fcli').value.trim()||null}:{}),obs:q('#fob').value.trim()||null};
       if(!novo){if(l.status==='pago'){base.pago_em=q('#fpe').value||l.pago_em; base.valor_pago=lerNumBR(q('#fvp').value)}
         await api(`${FT()}fin_lancamentos?id=eq.${l.id}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify(base)}); return fim('Salvo')}
-      const rpt=q('#frpt').value, nv=Math.min(60,Math.max(1,+q('#fnv').value||1)), rep_=rpt==='mes'?nv:1, par=rpt==='par'?nv:1, n=Math.max(rep_,par), grupo=n>1?'g'+Date.now().toString(36):null;
-      const addM=(d,k)=>{const [y,mo,dd]=d.split('-').map(Number); const ult=new Date(Date.UTC(y,mo-1+k+1,0)).getUTCDate(); return ymd(new Date(Date.UTC(y,mo-1+k,Math.min(dd,ult))))};
-      const vp=par>1?Math.round(val/par*100)/100:val; const rows=Array.from({length:n},(_,k)=>({...base,valor:par>1&&k===n-1?Math.round((val-vp*(n-1))*100)/100:vp,vencimento:addM(ve,k),competencia:addM(base.competencia,k).slice(0,8)+'01',grupo,parcela:par>1?`${k+1}/${n}`:null})); if(q('#fjp')&&q('#fjp').checked) rows.forEach(r=>{if(r.vencimento<=hoje()){r.status='pago'; r.pago_em=r.vencimento; r.valor_pago=r.valor}});
+      const rc=q('#frpc').checked?RW.cfg():{n:1,a:1,u:'m',dia:'mesmo'}, n=rc.n, par=n>1&&q('#frpt').value==='par'?n:1, grupo=n>1?'g'+Date.now().toString(36):null, D=finRepDatas(ve,rc);
+      const vp=par>1?Math.round(val/par*100)/100:val; const rows=D.map((d,k)=>({...base,valor:par>1&&k===n-1?Math.round((val-vp*(n-1))*100)/100:vp,vencimento:d,competencia:finAddMes(base.competencia,finMesDif(ve,d)),grupo,parcela:par>1?`${k+1}/${n}`:null})); if(q('#fjp')&&q('#fjp').checked) rows.forEach(r=>{if(r.vencimento<=hoje()){r.status='pago'; r.pago_em=r.vencimento; r.valor_pago=r.valor}});
       await api(FT()+'fin_lancamentos',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify(rows)}); FIN_ULTV=ve; FIN_ULTC=base.conta_id;
       const mm=`${FST.y}-${String(FST.mo+1).padStart(2,'0')}`, fora=ve.slice(0,7)!==mm;
       fim((n>1?`${n} lançamentos criados`:'Lançamento criado')+(fora?` para ${dbr(ve)}. Atenção: fora de ${MESES[FST.mo]}/${FST.y}, ele aparece no mês dele.`:''));

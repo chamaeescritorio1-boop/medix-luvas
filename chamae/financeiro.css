@@ -13,3 +13,8 @@
 /* Painel visual (02/12/2026) */
 .fgraf{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
 @media(max-width:760px){.fgraf{grid-template-columns:1fr}}
+
+/* repetição estilo Conta Azul (15/12/2026) */
+#frpb[hidden],[data-rep] [hidden]{display:none!important}
+.ov label.fchk{display:flex!important;flex-direction:row!important;align-items:center;gap:10px;font-weight:700;cursor:pointer}
+.ov label.fchk input[type=checkbox]{width:20px!important;height:20px;min-height:0;margin:0;flex:0 0 auto;padding:0;box-shadow:none;background:none;border:0}

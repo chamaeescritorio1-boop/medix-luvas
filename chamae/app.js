@@ -7738,7 +7738,7 @@ async function vgPrintUrl(cam){if(!cam) return ''; if(VG_URL[cam]&&Date.now()-VG
 async function vgMlBusca(q){const r=await fetch('https://api.mercadolibre.com/sites/MLB/search?limit=30&q='+encodeURIComponent(q)); if(!r.ok) throw new Error('O Mercado Livre recusou a busca automática (erro '+r.status+')');
   const j=await r.json(); return (j.results||[]).map(x=>({url:x.permalink,site:'Mercado Livre',titulo:x.title,preco:+x.price||0,frete_gratis:!!(x.shipping&&x.shipping.free_shipping),loja:(x.seller&&x.seller.nickname)||(x.official_store_name)||'',ml_seller:x.seller&&x.seller.id,img:x.thumbnail||'',full:!!(x.shipping&&x.shipping.logistic_type==='fulfillment')}))}
 /* busca pelo servidor (função vigia-busca): Mercado Livre com o app da Chamae + Google Shopping (SerpApi). Devolve {itens, avisos} */
-async function vgBuscaServ(q){const tk=await token(); const r=await fetch(SB+'/functions/v1/vigia-busca',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+(tk||KEY),'Content-Type':'application/json'},body:JSON.stringify({q,fontes:['ml','gs']})});
+async function vgBuscaServ(q,fontes){const tk=await token(); const r=await fetch(SB+'/functions/v1/vigia-busca',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+(tk||KEY),'Content-Type':'application/json'},body:JSON.stringify({q,fontes:fontes||['ml','gs']})});
   const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.erro||('o servidor não respondeu (erro '+r.status+')'));
   let itens=[]; const avisos=[]; for(const [f,n] of [['ml','Mercado Livre'],['gs','Google Shopping']]){const o=j[f]||{}; if(o.ok) itens=itens.concat(o.itens||[]); else if(o.erro) avisos.push(n+': '+o.erro)}
   const vis=new Set(); itens=itens.filter(x=>x&&x.url&&x.preco>0&&!vis.has(x.url)&&vis.add(x.url)); return {itens,avisos,okMl:!!(j.ml&&j.ml.ok)}}
@@ -7806,10 +7806,12 @@ async function vigiaView(){const m=$('#main'); if(!VIGIA_ON) return go('mais');
 /* tela do caso: cliente, fábrica, produto, preço do cliente, anúncios, status */
 /* comparação: anúncio é do próprio cliente? é o mesmo produto (código ou marca no título)? */
 const VG_MARCA={sigma:['sigma','sgt'],marluvas:['marluvas'],marcon:['marcon']};
-const vgCompact=s=>norm(String(s||'')).replace(/[^a-z0-9]/g,'');
-function vgMesmo(c,x){const p=c.produto||{}, T=vgCompact(x.titulo), t=norm(String(x.titulo||'')); if([p.ref,p.cod].map(vgCompact).filter(k=>k.length>=3).some(k=>T.includes(k))) return true;
-  const mk=VG_MARCA[c.rep]||[norm(repName(c.rep)||'').split(/\s+/)[0]]; return mk.some(w=>w&&w.length>2&&t.includes(w))}
-function vgDoCli(c,x){const n=norm(c.cliente||''), L=norm((x.loja||'')+' '+(x.site||'')); if(!n||!L) return false; if(/gurgel/.test(n)) return /loja do mecanico|gurgel/.test(L);
+const vgN=s=>norm(String(s||'')).toLowerCase();
+const vgCompact=s=>vgN(s).replace(/[^a-z0-9]/g,'');
+function vgMesmo(c,x){const p=c.produto||{}, T=vgCompact(x.titulo), t=vgN(x.titulo); if([p.ref,p.cod].map(vgCompact).filter(k=>k.length>=3).some(k=>T.includes(k))) return true;
+  const mk=VG_MARCA[c.rep]||[vgN(repName(c.rep)).split(/\s+/)[0]], tipo=vgN(p.n).split(/[^a-z0-9]+/).find(w=>w.length>3)||''; return mk.some(w=>w&&w.length>2&&t.includes(w))&&(!tipo||t.includes(tipo.slice(0,5)))}
+function vgCliNome(c){const n=vgN(c.cliente); if(/gurgel/.test(n)) return 'Loja do Mecânico'; return String(c.cliente||'').replace(/\b(ltda|eireli|epp|me|s\/?a|comercio|com[eé]rcio|e parafusos|industria)\b.*$/i,'').trim().split(/\s+/).slice(0,3).join(' ')}
+function vgDoCli(c,x){const n=vgN(c.cliente), L=vgN((x.loja||'')+' '+(x.site||'')); if(!n||!L) return false; if(/gurgel/.test(n)) return /loja do mecanico|gurgel/.test(L);
   const w=n.split(/\s+/).filter(w=>w.length>2&&!['das','dos','ltda','comercio','com','eireli','epp','ferramentas','parafusos','industria','loja','distribuidora'].includes(w)); return !!w.length&&w.slice(0,2).every(k=>L.includes(k))}
 async function vgCaso(c,id){const m=$('#main'); if(!c&&id){try{c=(await api('vigia_casos?select=*&id=eq.'+id))[0]}catch(e){} if(!c) return toast('Caso não encontrado')}
   c=JSON.parse(JSON.stringify(c)); c.anuncios=c.anuncios||[]; const R=(await reps().catch(()=>[])).filter(r=>r.ativa!==false);
@@ -7842,7 +7844,7 @@ async function vgCaso(c,id){const m=$('#main'); if(!c&&id){try{c=(await api('vig
     if(!RES) corpo=`<p style="font-size:15px">${resMsg||'Aperte <b>🔎 Buscar anúncios</b>.'}</p>`;
     else {const meu=RES.filter(x=>vgDoCli(c,x)), out=RES.filter(x=>!vgDoCli(c,x)), mes=out.filter(x=>vgMesmo(c,x)), par=out.filter(x=>!vgMesmo(c,x)), bar=ref?mes.filter(x=>vgPct(vgPreco(x),ref)<=-VG_TOL):[], resto=mes.filter(x=>!bar.includes(x));
       corpo=`${meu.length?`<div class="vg-meu">🏪 <b>Anúncio do cliente encontrado:</b> ${meu.slice(0,3).map(x=>`${esc(x.loja||x.site)} <b>${brl(vgPreco(x))}</b> <a href="${esc(x.url)}" target="_blank" rel="noopener">ver</a>`).join(' · ')}</div>`:''}
-       ${ref?`<div class="vg-res2"><div class="vg-h ${bar.length?'vg-hr':'vg-hg'}">${bar.length?`🔴 ${bar.length} ${bar.length>1?'anúncios mais baratos':'anúncio mais barato'} que o cliente`:'✅ Nenhum anúncio do mesmo produto mais barato que o cliente'}</div>${bar.map(x=>cardR(x,ref)).join('')}</div>`:'<p class="warn" style="margin:6px 0">Digite o preço do cliente acima para comparar.</p>'}
+       ${!meu.length&&c.cliente?`<div class="vg-meu">🏪 Não achei o anúncio de <b>${esc(vgCliNome(c))}</b> para este produto. Digite o preço dele acima (veja no site do cliente).</div>`:''}${ref?`<div class="vg-res2"><div class="vg-h ${bar.length?'vg-hr':'vg-hg'}">${bar.length?`🔴 ${bar.length} ${bar.length>1?'anúncios mais baratos':'anúncio mais barato'} que o cliente`:'✅ Nenhum anúncio do mesmo produto mais barato que o cliente'}</div>${bar.map(x=>cardR(x,ref)).join('')}</div>`:'<p class="warn" style="margin:6px 0">Digite o preço do cliente acima para comparar.</p>'}
        ${resto.length?`<details${ref?'':' open'}><summary class="vg-h" style="cursor:pointer">${ref?'Mesmo preço ou mais caro':'Mesmo produto'} (${resto.length})</summary>${resto.map(x=>cardR(x,ref)).join('')}</details>`:''}
        ${par.length?`<details><summary class="vg-h" style="cursor:pointer;opacity:.8">Outras marcas ou produtos parecidos (${par.length}) <span class="hint">· não entram na comparação</span></summary>${par.map(x=>cardR(x,ref)).join('')}</details>`:''}
        ${resMsg?`<p class="hint" style="margin:6px 0">${resMsg}</p>`:''}`}
@@ -7891,7 +7893,9 @@ async function vgCaso(c,id){const m=$('#main'); if(!c&&id){try{c=(await api('vig
       let av=[], itens=[], okMl=false; try{const o=await vgBuscaServ(q); itens=o.itens; av=o.avisos; okMl=o.okMl}catch(err){av=['Servidor: '+err.message]}
       if(!okMl){try{itens=itens.concat(await vgMlBusca(q)); av=av.filter(x=>!/^Mercado Livre/.test(x))}catch(_){}}
       RES=itens; RES.sort((a,b)=>vgPreco(a)-vgPreco(b));
-      const meu=RES.filter(x=>vgDoCli(c,x)&&vgMesmo(c,x)); if(meu.length&&(!c.preco_ref||c.ref_auto)){c.preco_ref=Math.min(...meu.map(vgPreco)); c.ref_auto=true; mudou=true}
+      let meu=RES.filter(x=>vgDoCli(c,x)&&vgMesmo(c,x));
+      if(!meu.length&&c.cliente){resMsg='⏳ Procurando o anúncio do próprio cliente…'; draw(); try{const o2=await vgBuscaServ(q+' '+vgCliNome(c),['gs']); const vis=new Set(RES.map(x=>x.url)); RES=RES.concat(o2.itens.filter(x=>!vis.has(x.url))); RES.sort((a,b)=>vgPreco(a)-vgPreco(b)); meu=RES.filter(x=>vgDoCli(c,x)&&vgMesmo(c,x))}catch(_){}}
+      if(meu.length&&(!c.preco_ref||c.ref_auto)){c.preco_ref=Math.min(...meu.map(vgPreco)); c.ref_auto=true; mudou=true}
       const avTxt=av.length&&!/^Mercado Livre: Faltam/.test(av.join(''))?`⚠️ ${av.map(esc).join('<br>⚠️ ')}`:'';
       resMsg=RES.length?avTxt:(`Não achei anúncios com esse texto. Abra "Mudar o texto da busca" e tente só o código ou o nome.${avTxt?'<br>'+avTxt:''}`);
       if(!RES.length) RES=null; if(m.isConnected) draw()};

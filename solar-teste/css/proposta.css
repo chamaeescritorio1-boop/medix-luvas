@@ -468,3 +468,17 @@ html.com-3d-cheio .zap-fixo, html.com-3d-cheio #zap-fixo { display: none !import
 .paga .pg-l b { white-space: nowrap; }
 .paga .pg-t { border-bottom: 0; font-size: 1.02rem; }
 .nota-est { margin-top: 8px; color: var(--tinta-2); }
+
+/* 3D: vistas (de cima, da rua), maquete e realidade aumentada (17/12/2026) */
+.v3d-vistas { display: flex; flex-wrap: wrap; gap: 8px; }
+.v3d-bt { min-height: 40px; padding: 6px 14px; border-radius: 999px; border: 2px solid var(--borda); background: #fff; color: var(--tinta); font: 700 .9rem var(--f-texto); cursor: pointer; }
+.v3d-bt[aria-pressed="true"] { background: #13263a; border-color: #13263a; color: #fff; }
+.v3d-bt:disabled { opacity: .6; cursor: wait; }
+.v3d-palco.cheia .v3d-bt { background: rgba(255,255,255,.12); color: #fff; border-color: rgba(255,255,255,.35); }
+.v3d-palco.cheia .v3d-bt[aria-pressed="true"] { background: #f7b500; border-color: #f7b500; color: #13263a; }
+.ar-ov { position: fixed; inset: 0; z-index: 9999; background: rgba(8,16,28,.72); display: grid; place-items: center; padding: 16px; }
+.ar-caixa { position: relative; width: min(720px, 100%); background: #fff; border-radius: 18px; padding: 12px; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+.ar-caixa model-viewer { width: 100%; height: min(62vh, 520px); background: linear-gradient(#dfe9f5, #f6f8fb); border-radius: 12px; }
+.ar-x { position: absolute; top: 8px; right: 8px; z-index: 2; width: 40px; height: 40px; border-radius: 50%; border: 0; background: #13263a; color: #fff; font-size: 1.1rem; cursor: pointer; }
+.ar-bt { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); min-height: 46px; padding: 10px 20px; border-radius: 999px; border: 0; background: #ff6700; color: #fff; font: 800 1rem var(--f-texto); box-shadow: 0 6px 18px rgba(255,103,0,.35); }
+.ar-txt { margin: 10px 4px 2px; font-size: .92rem; color: #4b5563; }

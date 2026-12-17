@@ -81,11 +81,12 @@ async function modelo(key: string) {
   return modeloGroq;
 }
 const IA_SIS = `Você compara anúncios de lojas online com UM produto de catálogo (ferramentas, EPI, calçados). Para cada título diga se o anúncio vende EXATAMENTE o mesmo item (mesma marca, mesmo modelo/código, mesma capacidade/tamanho/voltagem, mesma quantidade por embalagem).
+Calçados, luvas e roupas vêm em grade: o número/tamanho escolhido no anúncio (ex.: Nº 40, tam. G) NÃO muda o item. Mesmo número de CA = mesmo item.
 Responda "sim" se é o mesmo item; "nao" se é outro modelo, outra marca, outra capacidade, kit/combo com outros itens, peça de reposição ou acessório; "talvez" se faltam dados no título para ter certeza.
 Responda SOMENTE com JSON: {"r":[{"i":0,"v":"sim|nao|talvez","m":"motivo curto (até 8 palavras)"}]} com todos os índices recebidos.`;
 async function iaMesmo(prod: any, itens: any[]) {
   const key = Deno.env.get('GROQ_API_KEY'); if (!key) throw new Error('Falta a chave da IA (GROQ_API_KEY) no Supabase.');
-  const user = 'PRODUTO: ' + JSON.stringify({ marca: prod.marca, codigo: prod.cod, referencia: prod.ref, descricao: prod.n }) + '\nANÚNCIOS:\n' + itens.slice(0, 40).map((x, i) => `${i}. ${String(x.titulo || '').slice(0, 160)} | loja: ${String(x.loja || '').slice(0, 40)} | R$ ${x.preco}`).join('\n');
+  const user = 'PRODUTO: ' + JSON.stringify({ marca: prod.marca, codigo: prod.cod, referencia: prod.ref, descricao: prod.n, ca: prod.ca || undefined }) + '\nANÚNCIOS:\n' + itens.slice(0, 40).map((x, i) => `${i}. ${String(x.titulo || '').slice(0, 160)} | loja: ${String(x.loja || '').slice(0, 40)} | R$ ${x.preco}`).join('\n');
   const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
     body: JSON.stringify({ model: await modelo(key), temperature: 0, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: IA_SIS }, { role: 'user', content: user }] }),

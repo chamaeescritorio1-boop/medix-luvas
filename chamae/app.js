@@ -334,7 +334,7 @@ const NAVPAD=['cli','tar','orc','ped','prod'], NAVMAX=6;
 const navOk=k=>NAVOPC.some(o=>o[0]===k)&&(k!=='fin'||FIN_ON());
 function navSel(){const s=(perfil&&perfil.nav)||L('nav_'+(sess&&sess.uid)); return (Array.isArray(s)&&s.length?s:NAVPAD).filter(navOk).slice(0,NAVMAX)}
 function montaNav(){const n=$('#nav'); if(!n) return; const b=(k,l,d,bd)=>`<button data-go="${k}">${NAVSVG(d)}${bd?`<span>${l} <span class="badge" id="${bd}" hidden>0</span></span>`:l}</button>`;
-  n.innerHTML=b('home','Início','<path d="M3 11l9-7 9 7v9H5v-9"/>')+navSel().map(k=>{const o=NAVOPC.find(x=>x[0]===k); return b(...o)}).join('')+b('mais','Mais','<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>')+`<span id="navAdm" hidden></span>`;
+  n.innerHTML=b('home','Início','<path d="M3 11l9-7 9 7v9H5v-9"/>')+navSel().map(k=>{const o=NAVOPC.find(x=>x[0]===k); return b(...o)}).join('')+(1?b('vigia','Vigia','<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9-9-9z"/><circle cx="7.5" cy="7.5" r="1.5"/>').replace('<button ','<button class="nav-lat" '):'')+b('mais','Mais','<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>')+`<span id="navAdm" hidden></span>`;
   navMarca(); badge(); if(sess){contaTarefas(); if(TR_N>0){const b=$('#trn'); if(b){b.hidden=false; b.textContent=TR_N>9?'9+':TR_N}}}}
 function navMarca(){const tem=[...document.querySelectorAll('nav button')].some(b=>b.dataset.go===route); const nr=tem?route:route==='rep'?'home':'mais'; document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.go===nr))}
 function navEditar(){let sel=navSel(); const ov=document.createElement('div'); ov.className='ov';

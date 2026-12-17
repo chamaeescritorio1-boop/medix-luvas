@@ -109,6 +109,7 @@ nav button svg{width:22px;height:22px} nav button.on{color:var(--ink)} nav butto
 .bar{display:grid;grid-template-columns:minmax(90px,38%) 1fr auto;gap:8px;align-items:center;width:100%;border:0;background:none;color:var(--ink);font:inherit;font-size:13px;padding:5px 0;cursor:pointer;text-align:left}
 .bar .bl{display:flex;gap:6px;align-items:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.bar .bt{height:10px;background:var(--surface2);border-radius:6px;overflow:hidden}.bar .bt i{display:block;height:100%;border-radius:6px}
 .bar.on{outline:2px solid var(--accent);border-radius:8px}
+@media(max-width:999px){nav .nav-lat{display:none}}
 @media(max-width:520px){nav button{font-size:9.5px;padding:9px 1px 11px;letter-spacing:-.2px} nav button svg{width:20px;height:20px}}
 .kanban{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(230px,1fr);gap:12px;overflow-x:auto;padding:2px 2px 10px;scroll-snap-type:x mandatory}
 @media(min-width:1300px){.kanban{grid-auto-flow:row;grid-template-columns:repeat(6,minmax(0,1fr))}}
@@ -171,7 +172,7 @@ table.tpt{min-width:760px}table.tpt td{vertical-align:middle}table.tpt input[typ
  <div style="font-family:var(--display);font-size:26px;text-transform:uppercase">Sistema Chamae</div><div class="hint">Versão de teste · entre com seu usuário</div>
  <input id="le" type="email" autocomplete="username" placeholder="E-mail" required aria-label="E-mail"><input id="ls" type="password" autocomplete="current-password" placeholder="Senha" required aria-label="Senha">
  <button class="btn" type="submit">Entrar</button><button class="chip" type="button" id="lcria">Criar meu acesso (equipe)</button><div id="lerr" class="bad" style="font-size:13px;min-height:18px"></div></form></div>
-<script src="app.js?v=2026121795"></script>
+<script src="app.js?v=2026121797"></script>
 <script>if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{})</script>
 </body>
 </html>

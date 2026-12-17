@@ -2,6 +2,7 @@
 // e no Google Shopping (SerpApi: Amazon, Magalu, Shopee, sites próprios). Só leitura. Acesso só para eh_equipe().
 // Segredos: ML_APP_ID, ML_SECRET (app do ML, token client_credentials) e SERPAPI_KEY (plano grátis 250 buscas/mês).
 // acao 'ia' (17/12): IA da Groq (GROQ_API_KEY, a mesma dos agentes) diz se cada título é o mesmo item.
+// acao 'site' (17/12): acha o produto no site do próprio cliente pelo sitemap (respeita o robots.txt).
 // acao 'conferir' (17/12): abre o anúncio de novo e lê o preço atual (JSON-LD/meta; ML pela API), para saber se corrigiu.
 const SB = Deno.env.get('SUPABASE_URL')!;
 const ANON = Deno.env.get('SUPABASE_ANON_KEY')!;
@@ -122,6 +123,41 @@ async function conferir(a: any) {
   return p ? { url: u, preco: p, ativo: true } : { url: u, erro: 'não achei o preço na página' };
 }
 
+
+// ---------- site do próprio cliente (17/12): acha o produto pelo mapa do site (sitemap), sem usar a busca do site (robots.txt costuma bloquear ?q=) ----------
+const smCache = new Map<string, { t: number; v: [string, string][]; dis: string[] }>();
+const compact = (s: string) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+function codRe(k: string) { const ch = compact(k).split(''); if (ch.length < 3) return null; return new RegExp('(^|[^a-z0-9])' + ch.join('[\\s\\-./_]?') + '(?![a-z0-9])', 'i'); }
+const semAcento = (s: string) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+async function txt(u: string, max = 15_000_000) { const r = await fetch(u, { headers: { 'User-Agent': UA, Accept: 'text/html,application/xml,text/xml,*/*' }, redirect: 'follow', signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Error('o site respondeu ' + r.status); return (await r.text()).slice(0, max); }
+const permitido = (path: string, dis: string[]) => !dis.some((d) => { if (!d) return false; if (d.includes('*') || d.endsWith('$')) { const re = new RegExp('^' + d.replace(/[.+?^{}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\\\$$/, '$')); return re.test(path); } return path.startsWith(d); });
+async function mapaDoSite(host: string) {
+  const c = smCache.get(host); if (c && Date.now() - c.t < 12 * 3600e3) return c;
+  const base = 'https://' + host;
+  const rob = await txt(base + '/robots.txt', 200_000).catch(() => '');
+  const dis: string[] = []; let todos = false;
+  for (const l of rob.split(/\r?\n/)) { const m = l.match(/^\s*([a-z-]+)\s*:\s*(.*)$/i); if (!m) continue; const k = m[1].toLowerCase(), v = m[2].trim(); if (k === 'user-agent') todos = v === '*'; else if (k === 'disallow' && todos && v) dis.push(v); }
+  let maps = [...rob.matchAll(/^\s*sitemap\s*:\s*(\S+)/gim)].map((m) => m[1]); if (!maps.length) maps = [base + '/sitemap.xml'];
+  const urls: [string, string][] = []; const fila = maps.slice(0, 3); let n = 0;
+  while (fila.length && n < 12) { const u = fila.shift()!; n++; let x = ''; try { x = await txt(u); } catch { continue; }
+    if (/<sitemapindex/i.test(x)) { for (const m of x.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)) if (fila.length < 12) fila.push(m[1].replace(/&amp;/g, '&')); continue; }
+    for (const b of x.matchAll(/<url>([\s\S]*?)<\/url>/gi)) { const loc = (b[1].match(/<loc>\s*([^<\s]+)/i) || [])[1]; if (!loc) continue; const tt = (b[1].match(/<image:title>\s*(?:<!\[CDATA\[)?([^<\]]+)/i) || [])[1] || ''; urls.push([loc.replace(/&amp;/g, '&'), tt.trim()]); } }
+  const v = { t: Date.now(), v: urls, dis }; smCache.set(host, v); if (smCache.size > 10) smCache.delete(smCache.keys().next().value!); return v;
+}
+function precoPagina(h: string) { const p = precoDoHtml(h); if (p) return p; const v = [...h.matchAll(/data-price-amount=["']([\d.]+)["']/gi)].map((m) => Number(m[1])).filter((x) => x > 0); return v.length ? Math.min(...v) : 0; }
+async function noSite(b: any) {
+  const host = String(b.site || '').toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^www\./, '');
+  if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(host) || /^(localhost|\d+\.\d+\.\d+\.\d+)$/.test(host)) throw new Error('site inválido');
+  const M = await mapaDoSite(host);
+  const res = [b.ref, b.cod].map((k: string) => codRe(k)).filter(Boolean) as RegExp[];
+  if (!res.length) return { itens: [], urls: M.v.length };
+  const achou = M.v.filter(([u, t]) => { const s = semAcento(decodeURIComponent(u.split('/').pop() || '') + ' ' + t); return res.some((r) => r.test(s)); }).slice(0, 5);
+  const itens = await Promise.all(achou.map(async ([u, t]) => { const path = (() => { try { return new URL(u).pathname; } catch { return '/'; } })(); if (!permitido(path, M.dis)) return null;
+    try { const h = await txt(u, 2_000_000); const og = (h.match(/property=["']og:title["'][^>]*content=["']([^"']+)/i) || [])[1]; const img = (h.match(/property=["']og:image["'][^>]*content=["']([^"']+)/i) || [])[1] || '';
+      return { url: u, site: host, loja: b.loja || host, titulo: t || og || '', preco: precoPagina(h), img }; } catch (e) { return { url: u, site: host, loja: b.loja || host, titulo: t, preco: 0, erro: String((e as Error).message || e) }; } }));
+  return { itens: itens.filter(Boolean), urls: M.v.length };
+}
+
 Deno.serve(async (rq) => {
   if (rq.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   const resp = (o: unknown, s = 200) => Response.json(o, { status: s, headers: CORS });
@@ -129,6 +165,7 @@ Deno.serve(async (rq) => {
     if (!(await ehEquipe(rq.headers.get('Authorization') ?? ''))) return resp({ erro: 'Sem acesso.' }, 403);
     const b = await rq.json().catch(() => ({}));
     if (b.acao === 'ia') { try { return resp({ ok: true, r: await iaMesmo(b.produto || {}, Array.isArray(b.itens) ? b.itens : []) }); } catch (e) { return resp({ ok: false, erro: String((e as Error).message || e) }); } }
+    if (b.acao === 'site') { try { return resp({ ok: true, ...(await noSite(b)) }); } catch (e) { return resp({ ok: false, erro: String((e as Error).message || e) }); } }
     if (b.acao === 'conferir') { const A = (Array.isArray(b.anuncios) ? b.anuncios : []).slice(0, 25); const out = await Promise.all(A.map((a: any) => conferir(a).catch((e) => ({ url: a.url, erro: String((e as Error).message || e) })))); return resp({ ok: true, r: out }); }
     const q = String(b.q ?? '').trim().slice(0, 120);
     if (q.length < 3) return resp({ erro: 'Digite o que buscar.' }, 400);

@@ -43,6 +43,7 @@ async function buscaML(q: string) {
     url: x.permalink, site: 'Mercado Livre', titulo: x.title, preco: Number(x.price) || 0,
     frete_gratis: !!x.shipping?.free_shipping, full: x.shipping?.logistic_type === 'fulfillment',
     loja: x.seller?.nickname || x.official_store_name || '', ml_seller: x.seller?.id ?? null, img: x.thumbnail || '',
+    vendidos: Number(x.sold_quantity) || null, tipo: x.listing_type_id === 'gold_pro' ? 'Premium' : x.listing_type_id === 'gold_special' ? 'Clássico' : '',
   }));
 }
 
@@ -56,7 +57,14 @@ async function buscaGS(q: string) {
   return (j.shopping_results || []).map((x: any) => ({
     url: x.product_link || x.link || '', site: x.source || 'Google Shopping', titulo: x.title, preco: Number(x.extracted_price) || 0,
     frete_gratis: /gr[aá]tis/i.test(String(x.delivery || '')), loja: x.source || '', img: x.thumbnail || '',
+    vendidos: vendidosTxt(x), aval: Number(x.reviews) || null, nota: Number(x.rating) || null,
   }));
+}
+
+/* "+1 mil vendidos", "500+ vendidos" que o Google às vezes mostra no card */
+function vendidosTxt(x: any) {
+  const m = JSON.stringify([x.extensions, x.tag, x.snippet]).match(/(\d+(?:[.,]\d+)?)\s*(mil)?\s*\+?\s*vendid/i);
+  if (!m) return null; const n = Number(m[1].replace(',', '.')) * (m[2] ? 1000 : 1); return n || null;
 }
 
 

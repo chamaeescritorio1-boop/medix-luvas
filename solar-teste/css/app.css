@@ -634,3 +634,13 @@ details.dobra > .painel { border: 0; background: none; box-shadow: none; padding
 .compo-opcoes { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); align-items: start; }
 @media (min-width: 1000px) { .compo-opcoes.duas { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .compo-opcoes .painel { margin: 0; }
+
+/* 3D do editor: ampliar por cima do desenho e aviso quando o navegador está sem 3D (17/12/2026) */
+.t3-3d .t3-amp { position: absolute; right: 10px; top: 10px; z-index: 3; border: 1px solid #ffffff55; background: #0d1426cc; color: #fff; font: 700 12px system-ui; padding: 7px 12px; border-radius: 999px; cursor: pointer; }
+.t3-3d .t3-amp:hover { background: var(--sol, #ff8a3d); color: #1a1205; }
+.t3-zoom .t3-ver3d { font-size: 16px; }
+.t3-3dgrande .t3-3d { position: fixed; inset: 3vh 3vw; z-index: 1200; aspect-ratio: auto; box-shadow: 0 0 0 100vmax rgba(5, 10, 20, .72), 0 20px 60px rgba(0, 0, 0, .5); }
+.t3-erro3d { padding: 18px 20px; color: #13263a; font-size: 14px; line-height: 1.45; }
+.t3-erro3d ol { margin: 8px 0 8px 18px; padding: 0; }
+.t3-erro3d li { margin: 4px 0; }
+.t3-erro3d code { background: #fff8; padding: 1px 5px; border-radius: 4px; }

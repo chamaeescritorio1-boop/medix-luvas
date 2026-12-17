@@ -450,11 +450,11 @@ function cliBusca(inp,res,rep){let tt; inp.oninput=e=>{clearTimeout(tt); tt=setT
    embaixo dele, 🔍 do teclado/botão fecha o teclado e mostra a lista, no celular o campo sobe para o topo e a barra de baixo some enquanto digita.
    Cidade/vendedor/"só quem já compra" ficam em "Mais filtros" e valem só enquanto o Sistema está aberto (antes ficavam gravados e escondiam clientes). */
 const CPF=()=>L('cpickF')||{};
-async function cliPicker(box,rep){const F={cid:'',v:'',ja:false,...CPF()};
+async function cliPicker(box,rep,op){op=op||{}; const F={cid:'',v:'',ja:false,...CPF()};
   box.innerHTML='<p class="hint">Carregando clientes…</p>'; const C2=await clientes().catch(()=>[]); if(!box.isConnected) return; const hr=HIST_REP[rep]||rep;
   const cids=[...new Set(C2.map(c=>c.cid).filter(Boolean))].sort((a,b)=>a.localeCompare(b)), vds=[...new Set(C2.map(c=>c.v).filter(Boolean))].sort();
   box.innerHTML=`<form class="cpk-bx" data-cpf autocomplete="off"><input data-cf="n" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Buscar cliente" placeholder="Nome, fantasia, CNPJ ou cidade"><button type="submit" class="cpk-lupa" aria-label="Buscar">🔍</button></form>
-    <details class="cpk-mais"${MOVEL?'':' open'}><summary>Mais filtros (cidade, vendedor…)</summary><div class="cpk"><label class="f">Cidade<input data-cf="cid" list="cpkc" autocomplete="off" placeholder="todas" value="${esc(F.cid)}"><datalist id="cpkc">${cids.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></label><label class="f">Vendedor<select data-cf="v"><option value="">Todos</option>${vds.map(v=>`<option${v===F.v?' selected':''}>${esc(v)}</option>`).join('')}</select></label>
+    <details class="cpk-mais"${MOVEL||op.semFoco?'':' open'}><summary>Mais filtros (cidade, vendedor…)</summary><div class="cpk"><label class="f">Cidade<input data-cf="cid" list="cpkc" autocomplete="off" placeholder="todas" value="${esc(F.cid)}"><datalist id="cpkc">${cids.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></label><label class="f">Vendedor<select data-cf="v"><option value="">Todos</option>${vds.map(v=>`<option${v===F.v?' selected':''}>${esc(v)}</option>`).join('')}</select></label>
       <label class="row cpk-ja"><input type="checkbox" data-cf="ja"${F.ja?' checked':''}> Só quem já compra ${esc(repName(rep))}</label></div></details>
     <div data-cpa class="cpk-at"></div><div data-cpr class="cpk-res" aria-live="polite"></div>`;
   const R=box.querySelector('[data-cpr]'), A=box.querySelector('[data-cpa]'), fi=box.querySelector('[data-cf="n"]'); const val=k=>{const e=box.querySelector(`[data-cf="${k}"]`); return e.type==='checkbox'?e.checked:e.value};
@@ -474,7 +474,7 @@ async function cliPicker(box,rep){const F={cid:'',v:'',ja:false,...CPF()};
   let tt; box.oninput=()=>{clearTimeout(tt); tt=setTimeout(draw,150)}; box.onchange=e=>{if(e.target.matches('select,[type=checkbox]')) draw()}; /* texto já redesenha no input: redesenhar no change (ao sair do campo) trocava o cartão no meio do clique */
   box.addEventListener('click',e=>{const z=e.target.closest('[data-cpz]'), x=e.target.closest('[data-cpx]'); if(!z&&!x) return; e.preventDefault(); e.stopPropagation();
     const lim=k=>{const el=box.querySelector(`[data-cf="${k}"]`); el.type==='checkbox'?el.checked=false:el.value=''}; if(z) lim(z.dataset.cpz); else ['cid','v','ja'].forEach(lim); draw()});
-  draw(); if(!MOVEL) fi.focus()}
+  draw(); if(!MOVEL&&!op.semFoco) fi.focus()}
 
 /* Marluvas: o Reprio e as O.Cs dos clientes trazem um item por número, "700302-43" = código raiz 700302 + numeração 43.
    Pedido do Drauzio (09/11/2026): usar só o código raiz e juntar os números numa grade. Só vale para a Marluvas (a Marcon tem códigos com traço de verdade). */
@@ -625,8 +625,8 @@ async function repView(){const rep=ctx.rep; const m=$('#main'); m.innerHTML='<p 
     {const bt=$('#catTodos'), nf=(jaS=>list.filter(p=>!jaS.has(p.id)).length)(new Set(o.itens.map(i=>i.pid))); if(bt){bt.hidden=enc.on||!nf; bt.textContent=`＋ Incluir todos (${nf})`; bt.title=qtxt.trim()||gsel?'Inclui no orçamento todos os itens desta lista (grupo/busca), com a quantidade mínima':'Inclui no orçamento todos os itens da pasta, com a quantidade mínima'}}};
   m.innerHTML=`<div class="row" style="justify-content:space-between"><div class="sec" style="margin:0">${repIcon(rep,32)} ${esc(repName(rep))}</div><div class="row">${EXTERNAL[rep]&&!CONV_PASTA?`<button class="chip on" id="caBtn">⇄ Converter CA</button>`:''}<button class="chip${enc.on?' on':''}" id="encT">Encarte</button>${o.itens.length?'<button class="chip" id="czer">🧹</button>':''}<button class="btn sm" data-go2="orc">Orçamento (${o.itens.length})</button></div></div>
    ${EXTERNAL[rep]&&CONV_PASTA?caCampo('caQ','caBtn'):''}${mlF?'<div id="mlw"></div>':''}
-   <div class="card grid" style="margin:10px 0"><label class="f">Cliente<input id="cq" type="search" placeholder="Buscar cliente por nome, CNPJ ou cidade" value="${o.cli?esc(o.cli.n):''}"></label><div id="cres"></div>
-    ${o.cli&&o.cli.ult?`<p class="hint" style="margin:0">Último pedido: ${esc(String(o.cli.ult.ultimo||'').split('-').reverse().join('/'))} · prazo ${esc(o.cli.ult.ultimo_prazo||'—')}</p>`:''}
+   <div class="card grid" style="margin:10px 0"><label class="f">Cliente</label>
+    ${/* 15/12/2026 Victor: a busca de cliente do catálogo era um campo solto, diferente do orçamento, e não dava para tirar o cliente. Agora é igual ao passo 1 do orçamento: cartão do cliente com Trocar, ou a mesma busca (cliPicker). */''}${o.cli?`<div class="card row" style="justify-content:space-between;background:var(--surface2)"><div><b>${esc(o.cli.n)}</b>${o.cli.fa?` <span class="hint">(${esc(o.cli.fa)})</span>`:''}<div class="hint">${o.cli.cnpj?'CNPJ '+esc(fmtCnpj(o.cli.cnpj))+' · ':''}${esc(o.cli.cid||'')}${o.cli.ult?` · último pedido ${esc(repName(rep))}: ${esc(String(o.cli.ult.ultimo||'').split('-').reverse().join('/'))}${o.cli.ult.ultimo_prazo?' · prazo '+esc(o.cli.ult.ultimo_prazo):''}`:''}</div></div><button class="chip" id="cTroca" title="Tirar este cliente e buscar outro">Trocar</button></div>`:'<div id="cpick"></div>'}
     <div class="r2"><label class="f">${NVc.length?'Nível de comissão (padrão dos itens)':'Tabela de preço'+(o.cli?' (do cliente)':'')}<select id="tab">${T.map(t=>`<option value="${t.id}"${t.id==o.tabela?' selected':''}>${esc(t.nome)}</option>`).join('')||'<option value="">Nenhuma tabela importada</option>'}</select>${avisoTabPad(rep,o,T)}</label>
     ${PZ_UNIT(rep)?(()=>{const cz=condPz(rep,o.prazo); const pz=((((REPS||[]).find(x=>x.id===rep)||{}).regras||{}).prazos||[]); /* antes era <input list> + <datalist>: com um prazo já escolhido (ex.: ANTECIPADO) o navegador só mostrava os que combinavam com o texto. Agora é a mesma lista do orçamento (pedido do Victor 23/11/2026), em ordem de prazo médio. */
       const PL=[...new Map(pz.filter(z=>z&&z.n).map(z=>[pzKey(z.n),z])).values()].sort((x,y)=>{const a=prazoMedio(x.n), b=prazoMedio(y.n); return (a==null?1e9:a)-(b==null?1e9:b)||String(x.n).localeCompare(String(y.n),'pt',{numeric:true})});
@@ -638,7 +638,7 @@ async function repView(){const rep=ctx.rep; const m=$('#main'); m.innerHTML='<p 
    <div class="card row" id="encBar" style="position:sticky;top:64px;z-index:3;margin-bottom:10px;justify-content:space-between" hidden><span><b id="encN">0</b> no encarte</span><div class="row"><button class="btn ghost sm" id="encHist">⭐ Itens que o cliente já compra</button><button class="btn ghost sm" id="encAll">Selecionar todos da lista</button><button class="btn ghost sm" id="encClr">Limpar</button><button class="btn sm" id="encCat">PDF catálogo</button><button class="btn sm" id="encPromo">PDF promoção</button><button class="btn sm" id="encMail" title="Guarda o PDF para ir em anexo nos E-mails do dia">📧 Usar nos e-mails</button></div></div>
    <div class="row cat-bar"><p class="hint" id="cnt" style="margin:0"></p><span class="row" style="gap:6px">${vistaBtns()}<button class="btn sm" id="catTodos" hidden>＋ Incluir todos</button></span></div><div class="pl" id="pl"></div><div id="pgr"></div><div style="height:64px"></div>
    <button class="btn fabOrc" data-go2="orc" id="fabOrc"${o.itens.length?'':' hidden'}>Continuar no orçamento (${o.itens.length}) ›</button>`;
-  cliBusca($('#cq'),$('#cres'),rep);
+  if(!o.cli){const cb=$('#cpick'); if(cb) cliPicker(cb,rep,{semFoco:!ctx.cFoco}); ctx.cFoco=false}
   $('#tab').onchange=async e=>{if(o.itens.length&&!confirm('Trocar a tabela recalcula os preços do orçamento desta representada. Continuar?')){e.target.value=o.tabela;return} o.tabela=+e.target.value; o.tabPad=false; saveQ(o); lembrarTabela(rep,o.cli,o.tabela); repView()};
   if($('#cpz')) $('#cpz').onchange=e=>{o.prazo=e.target.value.trim(); saveQ(o); repView()};
   {const cb=$('#cpzb'), cl=$('#cpzl'); if(cb&&cl){cb.onclick=e=>{e.stopPropagation(); cl.hidden=!cl.hidden};
@@ -666,6 +666,7 @@ async function repView(){const rep=ctx.rep; const m=$('#main'); m.innerHTML='<p 
     const c=tg.closest('[data-cli]'); if(c){await escolherCliente(rep,o,c.dataset.cli); return repView()}
     const mq=tg.closest('[data-mxq]'); if(mq&&mxF){const [k,v]=mq.dataset.mxq.split('|'); mxF[k]=mxF[k]===v?'':v; LS('mxf_'+rep,mxF); pg=0; return render()} if(tg.id==='mxClr'&&mxF){Object.keys(mxF).forEach(k=>delete mxF[k]); LS('mxf_'+rep,mxF); pg=0; return render()}
     const g=tg.closest('[data-g]'); if(g){gsel=g.dataset.g; pg=0; LS('grp_'+rep,gsel); m.querySelectorAll('[data-g]').forEach(x=>x.classList.toggle('on',x===g)); return render()}
+    if(tg.id==='cTroca'){o.cli=null; saveQ(o); ctx.cFoco=true; return repView()}
     if(tg.id==='czer'){if(confirm('Zerar o carrinho? Se tiver itens, fica guardado em Salvos como rascunho.')){await limparCarrinho(rep); return repView()} return}
     if(tg.id==='caBtn') return abrirCA(rep,o,caTermo($('#caQ')));
     if(tg.id==='caBtnRef'){if(!mlF) return abrirCA(rep,o,caTermo($('#caQ')),true); return mlRefinar(caTermo($('#caQ')))}

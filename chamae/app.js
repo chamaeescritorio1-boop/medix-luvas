@@ -7745,10 +7745,17 @@ async function vgBuscaServ(q,fontes){const tk=await token(); const r=await fetch
   const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.erro||('o servidor não respondeu (erro '+r.status+')'));
   let itens=[]; const avisos=[]; for(const [f,n] of [['ml','Mercado Livre'],['gs','Google Shopping']]){const o=j[f]||{}; if(o.ok) itens=itens.concat((o.itens||[]).map(x=>({...x,fonte:n}))); else if(o.erro) avisos.push(n+': '+o.erro)}
   const vis=new Set(); itens=itens.filter(x=>x&&x.url&&x.preco>0&&!vis.has(x.url)&&vis.add(x.url)); return {itens,avisos,okMl:!!(j.ml&&j.ml.ok)}}
+/* busca ampla (17/12): se a 1ª busca traz poucos anúncios do item, tenta também o modelo base (50B26) e o CA, e junta tudo */
+const vgBase=p=>{const r=String((p&&p.ref)||'').split(/[\s\-\/.]+/)[0]; return r.length>=4&&/\d/.test(r)&&/[a-z]/i.test(r)&&vgCompact(r)!==vgCompact((p&&p.ref)||'')?r:''};
+const vgCA=p=>{const v=String((p&&p.ca)||'').match(/\d{4,6}/); return v?v[0]:''};
+async function vgBuscaAmpla(c,q,dir){const o=await vgBuscaServ(q); const conta=()=>o.itens.filter(x=>['mesmo','prov'].includes(vgClasse({...c,preco_ref:0},x))).length;
+  if(dir||conta()>=15) return o; const p=c.produto||{}, mk=repName(c.rep)==='Sigma Tools'?'Sigma':repName(c.rep), tipo=String((p.attrs&&p.attrs.tipo)||String(p.n||'').replace(/^.*?—\s*/,'').split(/\s+/)[0]||'').toLowerCase();
+  const extra=[vgBase(p)&&[mk,vgBase(p),tipo].filter(Boolean).join(' '), vgCA(p)&&['CA',vgCA(p),tipo].filter(Boolean).join(' ')].filter(x=>x&&vgN(x)!==vgN(q));
+  const vis=new Set(o.itens.map(x=>x.url)); for(const q2 of extra){try{const o2=await vgBuscaServ(q2,o.okMl?['ml','gs']:['gs']); o2.itens.forEach(x=>{if(!vis.has(x.url)){vis.add(x.url); o.itens.push(x)}})}catch(_){}} o.extra=extra; return o}
 async function vgFn(body){const tk=await token(); const r=await fetch(SB+'/functions/v1/vigia-busca',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+(tk||KEY),'Content-Type':'application/json'},body:JSON.stringify(body)}); const j=await r.json().catch(()=>({})); if(!r.ok||j.ok===false) throw new Error(j.erro||('erro '+r.status)); return j}
 /* IA confirma se cada anúncio é o mesmo item (só os que não foram descartados pelas regras) */
 async function vgIA(c,L){const C=L.filter(x=>!x.ia&&vgClasse({...c,preco_ref:0},x)!=='outro').slice(0,40); if(!C.length) return 0; const p=c.produto||{};
-  const j=await vgFn({acao:'ia',produto:{marca:repName(c.rep),cod:p.cod,ref:p.ref,n:p.n},itens:C.map(x=>({titulo:x.titulo,loja:x.loja,preco:x.preco}))}); (j.r||[]).forEach(o=>{if(C[o.i]) C[o.i].ia={v:o.v,m:o.m}}); return C.length}
+  const j=await vgFn({acao:'ia',produto:{marca:repName(c.rep),cod:p.cod,ref:p.ref,n:p.n,ca:p.ca||''},itens:C.map(x=>({titulo:x.titulo,loja:x.loja,preco:x.preco}))}); (j.r||[]).forEach(o=>{if(C[o.i]) C[o.i].ia={v:o.v,m:o.m}}); return C.length}
 /* robô: confere de novo os anúncios abaixo de um caso enviado e diz se corrigiu */
 async function vgConferirCaso(c){const A=(c.anuncios||[]).filter(a=>!a.corrigido); if(!A.length) return {ok:0,cont:0,err:0};
   const diretos=A.filter(a=>a.url&&!/google\.[a-z.]+\/(shopping|search)/.test(a.url)); let R={}; if(diretos.length){try{(await vgFn({acao:'conferir',anuncios:diretos.map(a=>({url:a.url}))})).r.forEach(o=>{R[o.url]=o})}catch(_){}}
@@ -7842,7 +7849,7 @@ function vgCodRe(k){const ch=vgCompact(k).split(''); if(ch.length<3) return null
 /* mesmo = código no título; prov = marca + tipo; outro = resto ou número diferente; faixa = preço < metade ou > dobro da referência */
 function vgClasse(c,x){const p=c.produto||{}, t=vgN(x.titulo); const a=vgNums(p.n), b=vgNums(x.titulo);
   if(Object.keys(a).some(u=>b[u]&&![...b[u]].some(v=>a[u].has(v)))) return 'outro';
-  let k=[p.ref,p.cod].map(vgCodRe).filter(Boolean).some(r=>r.test(t))?'mesmo':(vgMesmo(c,x)?'prov':'outro');
+  const ca=vgCA(p), bs=vgBase(p); let k=([p.ref,p.cod].map(vgCodRe).filter(Boolean).some(r=>r.test(t))||(ca&&new RegExp('(^|[^0-9])'+ca+'(?![0-9])').test(t)))?'mesmo':(vgMesmo(c,x)||(bs&&vgCodRe(bs)&&vgCodRe(bs).test(t))?'prov':'outro');
   if(x.ia){if(x.ia.v==='nao') return 'outro'; if(x.ia.v==='sim'&&k==='prov') k='mesmo'}
   if(k!=='outro'){const base=+c.preco_ref||((+p.cu||0)*1.5); const v=vgPreco(x); if(base&&(v<base*0.5||v>base*2)) k='faixa'} return k}
 /* canal do anúncio (Mercado Livre sempre primeiro) */
@@ -7954,7 +7961,7 @@ async function vgCaso(c,id){const m=$('#main'); if(!c&&id){try{c=(await api('vig
   const usaRef=(x,auto)=>{c.preco_ref=vgPreco(x); c.ref_auto=!!auto; c.produto={...(c.produto||{}),ref_fonte:{titulo:x.titulo||'',loja:x.loja||x.site||'',url:x.url||'',fonte:x.fonte||''}}; mudou=true};
   const autoRef=()=>{if(!RES||(c.preco_ref&&!c.ref_auto)) return; const L=RES.filter(y=>vgDoCli(c,y)&&vgClasse({...c,preco_ref:0},y)==='mesmo'); if(L.length){usaRef(L.slice().sort((a,b)=>vgPreco(a)-vgPreco(b))[0],1)} else if(c.ref_auto){c.preco_ref=null; c.ref_auto=false}};
   const buscar=async()=>{if(!c.produto) return; const q=buscaP2||vgBuscaTxt(c); resMsg='⏳ Buscando os anúncios… (leva uns segundos)'; RES=null; draw();
-      let av=[], itens=[], okMl=false; try{const o=await vgBuscaServ(q); itens=o.itens; av=o.avisos; okMl=o.okMl}catch(err){av=['Servidor: '+err.message]}
+      let av=[], itens=[], okMl=false; try{const o=await vgBuscaAmpla(c,q,!!buscaP2); itens=o.itens; av=o.avisos; okMl=o.okMl}catch(err){av=['Servidor: '+err.message]}
       if(!okMl){try{itens=itens.concat(await vgMlBusca(q)); av=av.filter(x=>!/^Mercado Livre/.test(x))}catch(_){}}
       try{const ns=await vgNoSite(c); if(ns.site){siteCli=ns.site; const vis=new Set(itens.map(x=>x.url)); itens=itens.concat(ns.itens.filter(x=>!vis.has(x.url))); if(!ns.itens.length) av.push(`Site do cliente (${ns.site}): não achei o código ${(c.produto||{}).ref||(c.produto||{}).cod} no mapa do site`+(ns.semPreco?' com preço':''))}}catch(e){av.push('Site do cliente: '+e.message)}
       RES=itens; RES.sort((a,b)=>vgPreco(a)-vgPreco(b));
@@ -8130,7 +8137,7 @@ async function vgCatTudo(){if(VG_CATALL) return VG_CATALL; const R=(await reps()
 function vgProdBusca(CAT,txt,rep){const q=norm(txt).trim(), qs=q.split(/\s+/).filter(Boolean); if(q.length<2) return []; return CAT.filter(p=>(!rep||p.rep===rep)&&qs.every(w=>norm([p.cod,p.ref,p.descricao,p.ca].join(' ')).includes(w))).sort((a,b)=>(norm(a.cod)===q?-1:0)-(norm(b.cod)===q?-1:0)).slice(0,30)}
 const vgProdBtns=(L2,attr)=>L2.map(p=>`<button class="chip" ${attr}="${p.id}">${p.img?`<img src="${esc(p.img)}" style="width:28px;height:28px;object-fit:contain;vertical-align:middle;background:#fff;border-radius:4px;margin-right:6px" alt="">`:''}<b>${esc(p.cod)}</b>${p.ref&&p.ref!==p.cod?' ('+esc(p.ref)+')':''} · ${esc(String(p.descricao||'').slice(0,80))} <span class="hint">· ${esc(repName(p.rep)||'')}</span></button>`).join('');
 /* ================= 🧮 Simulador de revenda ================= */
-async function vgSim(){const m=$('#main'); route='vigia'; const s=Object.assign({cnpj:'',cliente:'',rep:'',produto:null,custo:null,custoF:'',preco:null},L('vgSim')||{}); let TX=await vgTaxas(); ['imp','emb','frete','margem'].forEach(k=>{if(s[k]==null) s[k]=TX[k]});
+async function vgSim(){const m=$('#main'); route='vigia'; const s={cnpj:'',cliente:'',rep:'',produto:null,custo:null,custoF:'',preco:null}; /* 17/12 Victor: começa zerado toda vez que abre */ let TX=await vgTaxas(); ['imp','emb','frete','margem'].forEach(k=>{if(s[k]==null) s[k]=TX[k]});
   let CAT=[], RES=null, msg='', buscaP='', H=[], mapP=0, editTx=false, TB=[], PZ=[], UP=null, iaOk=false; const sv=()=>LS('vgSim',{...s,produto:s.produto});
   const RR=(await reps().catch(()=>[])).filter(r=>r.ativa!==false); if(!s.fab) s.fab=s.rep||'';
   /* tabela e prazo: a tabela do cliente (cadastro ou último pedido) ou a primeira da fábrica; Marluvas/Medix: encargo do prazo entra no preço, como no orçamento */
@@ -8209,7 +8216,7 @@ async function vgSim(){const m=$('#main'); route='vigia'; const s=Object.assign(
   const prodL=()=>{const L2=s.fab&&buscaP.length<2?CAT.filter(p=>p.rep===s.fab).slice(0,60):vgProdBusca(CAT,buscaP,s.fab); return L2.length?`<div class="vg-cat">${L2.map(p=>`<button class="vg-cc2" data-sp="${p.id}"><span class="vg-cf">${p.img?`<img src="${esc(p.img)}" alt="" loading="lazy">`:'<span>📦</span>'}</span><b>${esc(p.cod)}</b><span>${esc(String(p.descricao||'').slice(0,70))}</span>${s.fab?'':`<span class="hint">${esc(repName(p.rep))}</span>`}</button>`).join('')}</div>${s.fab&&buscaP.length<2&&CAT.filter(p=>p.rep===s.fab).length>60?'<p class="hint">Mostrando os 60 primeiros. Digite para achar o item.</p>':''}`:(buscaP.length>=2||s.fab?'<p class="hint">Nenhum produto encontrado.</p>':'<p class="hint">Escolha a fábrica para abrir o catálogo, ou digite o código ou o nome.</p>')};
   const carregaItem=async()=>{H=await vgHistLe(s.rep,s.produto&&s.produto.cod); const mp=await vgMap(s.rep); const it=s.produto&&mp.itens&&mp.itens[s.produto.cod]; mapP=it?+it.p||0:0; if(m.isConnected) draw()};
   const buscar=async()=>{if(!s.produto) return; msg='⏳ Buscando os anúncios… (leva uns segundos)'; RES=null; iaOk=false; draw(); const c={rep:s.rep,produto:s.produto,cliente:s.cliente}; const q=vgBuscaTxt(c);
-    let itens=[], av=[]; try{const o=await vgBuscaServ(q); itens=o.itens; av=o.avisos; if(!o.okMl){try{itens=itens.concat(await vgMlBusca(q))}catch(_){}}}catch(e){av=['Servidor: '+e.message]}
+    let itens=[], av=[]; try{const o=await vgBuscaAmpla(c,q); itens=o.itens; av=o.avisos; if(!o.okMl){try{itens=itens.concat(await vgMlBusca(q))}catch(_){}}}catch(e){av=['Servidor: '+e.message]}
     RES=itens.sort((a,b)=>vgPreco(a)-vgPreco(b)); msg=av.filter(x=>!/^Mercado Livre: Faltam/.test(x)).map(x=>'⚠️ '+esc(x)).join('<br>'); if(!RES.length) msg=msg||'Não achei anúncios com esse texto.';
     iaOk=!RES.length; draw(); try{if(RES.length) await vgIA(c,RES)}catch(e){msg=(msg?msg+'<br>':'')+'⚠️ A IA não conferiu os anúncios agora: contei pelo código e pela marca.'} iaOk=true; draw(); await vgHistGrava(c,RES); H=await vgHistLe(s.rep,s.produto.cod); if(m.isConnected) draw()};
   CAT=await vgCatTudo(); draw(); if(s.produto){carregaItem(); custoAuto()}
@@ -8231,7 +8238,7 @@ async function vgSim(){const m=$('#main'); route='vigia'; const s=Object.assign(
     if((b=d('sfab'))){s.fab=b.dataset.sfab; buscaP=''; sv(); return draw()}
     if(d('sctab')){s.custoMan=false; return custoAuto()}
     if(d('spcl')){s.pc={}; sv(); return draw()}
-    if((b=d('sp'))){const p=CAT.find(x=>String(x.id)===b.dataset.sp); if(!p) return; const novaRep=s.rep!==p.rep; s.rep=p.rep; s.fab=p.rep; s.produto={id:p.id,cod:p.cod,ref:p.ref||'',n:p.descricao||'',img:p.img||'',ipi:+p.ipi||0,attrs:p.attrs||null}; s.custo=null; s.custoMan=false; s.custoF=''; s.preco=null; s.pc={}; RES=null; H=[]; mapP=0; sv(); draw(); carregaItem(); custoAuto(novaRep); return buscar()}
+    if((b=d('sp'))){const p=CAT.find(x=>String(x.id)===b.dataset.sp); if(!p) return; const novaRep=s.rep!==p.rep; s.rep=p.rep; s.fab=p.rep; s.produto={id:p.id,cod:p.cod,ref:p.ref||'',n:p.descricao||'',img:p.img||'',ca:p.ca||'',ipi:+p.ipi||0,attrs:p.attrs||null}; s.custo=null; s.custoMan=false; s.custoF=''; s.preco=null; s.pc={}; RES=null; H=[]; mapP=0; sv(); draw(); carregaItem(); custoAuto(novaRep); return buscar()}
     if(d('sptroca')){s.produto=null; RES=null; H=[]; mapP=0; sv(); return draw()}
     if(d('sbusca')) return buscar();
     if(d('stsalva')){try{await vgCfgSalva('taxas',{...TX,imp:s.imp,emb:s.emb,frete:s.frete,margem:s.margem}); toast('Taxas salvas para todos')}catch(err){toast('Salvei só neste aparelho: '+err.message)} return}

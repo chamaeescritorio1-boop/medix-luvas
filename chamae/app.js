@@ -7709,6 +7709,8 @@ const vgSite=u=>{const h=vgHost(u); if(!h) return ''; const S=[[/mercadoli[vb]re
 const vgMlId=u=>{const m=String(u||'').match(/MLB-?(\d{6,})/i); return m?'MLB'+m[1]:''};
 const vgNum=v=>{if(typeof v==='number') return v; let s=String(v||'').replace(/[^\d,.-]/g,''); if(/,\d{1,2}$/.test(s)) s=s.replace(/\./g,'').replace(',','.'); else s=s.replace(/,/g,''); return +s||0};
 const vgPct=(p,ref)=>ref>0&&p>0?(p/ref-1)*100:null;
+/* custo do cliente (sell-out da Palácio traz o custo de compra): anúncio abaixo do custo do nosso cliente é o sinal mais forte para a fábrica */
+const vgCusto=(c,a,txt)=>{const cu=+((c.produto||{}).cu)||0, v=vgPreco(a); if(!cu||!v) return ''; const d=(v/cu-1)*100; if(txt) return d<0?`abaixo do custo do cliente (${vgPctTxt(d)})`:''; return d<0?`<div><span class="vg-pill" style="background:#7f1d1d">abaixo do custo do cliente</span></div>`:`<div class="hint" style="font-size:12px">${vgPctTxt(d)} sobre o custo do cliente</div>`};
 const vgPctTxt=d=>d==null?'':(d<0?'−':'+')+Math.abs(d).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';
 const vgCor=d=>d==null?'':d<=-VG_TOL?'#e5484d':d<0?'#f2b632':'#4fd18b';
 const vgPreco=a=>(+a.preco||0)+(a.frete_gratis||!a.frete?0:+a.frete||0);
@@ -7747,13 +7749,21 @@ const VG_CSS=`<style>.vgc{display:grid;gap:4px}.vgc .row{gap:6px}.vg-an{border:1
  .vg-res .card{margin:0;display:grid;gap:4px}.vg-res img,.vg-an img.mini{max-width:64px;max-height:64px;border-radius:8px;object-fit:contain;background:#fff}.vg-an img.pr{max-width:100%;max-height:220px;border-radius:8px;cursor:pointer}
  .vg-bus{display:flex;flex-wrap:wrap;gap:6px}.vg-prod{max-height:300px;overflow:auto;display:grid;gap:4px;margin-top:6px}.vg-prod button{text-align:left}</style>`;
 
+/* itens da Palácio com venda caindo (últimos 30 dias ≤ 60% dos 30 anteriores, mínimo 8 un.) e COM estoque — sem estoque a queda é falta, não preço */
+const VG_SO_REP={MARCON:'marcon',EVALD:'marcon',SIGMA:'sigma',MARLUVAS:'marluvas',CAMPER:'camper'};
+async function vgCaindo(L1){const cli='68422419'; const r=(await api(`so_rel?select=data,itens&cliente=eq.${cli}&order=data.desc&limit=1`).catch(()=>[]))[0]; if(!r) return null;
+  const abertos=new Set(L1.filter(c=>!['corrigido','arquivado'].includes(c.status)&&String(c.cnpj||'').startsWith(cli)).map(c=>c.rep+'|'+soCod((c.produto||{}).cod||'')));
+  const X=(r.itens||[]).map(i=>{const v30=+i.v30||0, ant=(+i.v60||0)-v30, est=Object.values(i.e||{}).reduce((s,v)=>s+(+v||0),0); return {i,v30,ant,est,rep:VG_SO_REP[i.m]||'',perda:(ant-v30)*(+i.cu||0)}})
+    .filter(x=>x.rep&&x.ant>=8&&x.v30<=0.6*x.ant&&x.est>0).sort((a,b)=>b.perda-a.perda);
+  const R=[]; for(const x of X){const cat=await soCatalogo(x.rep).catch(()=>({})); const p=cat[soCod(x.i.k)]; if(abertos.has(x.rep+'|'+soCod(p?p.cod:x.i.k))) continue; R.push({...x,p}); if(R.length>=12) break}
+  return {data:r.data,R,semEst:(r.itens||[]).filter(i=>{const v30=+i.v30||0, ant=(+i.v60||0)-v30; return VG_SO_REP[i.m]&&ant>=8&&v30<=0.6*ant&&Object.values(i.e||{}).reduce((s,v)=>s+(+v||0),0)<=0}).length}}
 async function vigiaView(){const m=$('#main'); if(!VIGIA_ON) return go('mais');
-  if(ctx.novo||ctx.id) {const c=ctx.id?null:{cnpj:ctx.cnpj||'',cliente:ctx.cliente||'',rep:ctx.rep||'',anuncios:[],status:'aberto'}; ctx={...ctx,novo:0}; return vgCaso(c,ctx.id)}
+  if(ctx.novo||ctx.id) {const c=ctx.id?null:{cnpj:ctx.cnpj||'',cliente:ctx.cliente||'',rep:ctx.rep||'',produto:ctx.produto||null,anuncios:[],status:'aberto'}; ctx={...ctx,novo:0}; return vgCaso(c,ctx.id)}
   const f=Object.assign({st:'ativos',rep:'',q:''},L('vgF')||{}), sv=()=>LS('vgF',f);
   m.innerHTML=VG_CSS+`<div class="sec">🏷️ Vigia de preços</div><p class="hint">Carregando…</p>`;
   let L1=[]; try{L1=await vgLista()}catch(e){m.innerHTML=VG_CSS+`<div class="sec">🏷️ Vigia de preços</div><p class="warn">Não consegui carregar: ${esc(e.message)}</p>`; return} if(route!=='vigia') return; await reps().catch(()=>{});
   const hoje=vgHoje();
-  const draw=()=>{const q=norm(f.q).trim(); const Ls=L1.filter(c=>(f.st==='ativos'?!['corrigido','arquivado'].includes(c.status):f.st==='todos'||c.status===f.st)&&(!f.rep||c.rep===f.rep)&&(!q||norm([c.cliente,(c.produto||{}).n,(c.produto||{}).cod,(c.produto||{}).ref,...(c.anuncios||[]).map(a=>a.loja)].join(' ')).includes(q)));
+  let draw=()=>{const q=norm(f.q).trim(); const Ls=L1.filter(c=>(f.st==='ativos'?!['corrigido','arquivado'].includes(c.status):f.st==='todos'||c.status===f.st)&&(!f.rep||c.rep===f.rep)&&(!q||norm([c.cliente,(c.produto||{}).n,(c.produto||{}).cod,(c.produto||{}).ref,...(c.anuncios||[]).map(a=>a.loja)].join(' ')).includes(q)));
     const nAb=L1.filter(c=>!['corrigido','arquivado'].includes(c.status)).length, nConf=L1.filter(c=>c.conferir_em&&c.conferir_em<=hoje&&['enviado','continua'].includes(c.status)).length, nCor=L1.filter(c=>c.status==='corrigido').length;
     const repsL=[...new Set(L1.map(c=>c.rep).filter(Boolean))];
     m.innerHTML=VG_CSS+`<div class="row" style="justify-content:space-between;align-items:flex-start"><div><div class="sec" style="margin:0">🏷️ Vigia de preços</div><p class="hint" style="margin:2px 0 0">Cliente reclamou de anúncio mais barato? Registre aqui, ache os anúncios e gere o PDF para o gestor da fábrica pedir a correção.</p></div>
@@ -7761,19 +7771,27 @@ async function vigiaView(){const m=$('#main'); if(!VIGIA_ON) return go('mais');
       <div class="kpis" style="margin-top:10px"><div class="kpi"><small>Casos em aberto</small><b>${nAb}</b></div><div class="kpi"><small>Conferir de novo hoje</small><b class="${nConf?'bad':''}">${nConf}</b></div><div class="kpi"><small>Corrigidos</small><b class="ok">${nCor}</b></div></div>
       <div class="row" style="margin-top:10px;gap:6px;flex-wrap:wrap">${[['ativos','Em andamento'],...Object.entries(VG_ST).map(([k,v])=>[k,v[1]+' '+v[0]]),['todos','Todos']].map(([k,l])=>`<button class="chip${f.st===k?' on':''}" data-vgst="${k}">${esc(l)}</button>`).join('')}
        ${repsL.length>1?`<select data-vgrep><option value="">Todas as fábricas</option>${repsL.map(r=>`<option value="${esc(r)}"${f.rep===r?' selected':''}>${esc(repName(r))}</option>`).join('')}</select>`:''}<input type="search" data-vgq placeholder="Buscar cliente, produto ou loja" value="${esc(f.q)}" style="flex:1;min-width:180px"></div>
-      <div id="vgL" style="margin-top:10px">${Ls.length?Ls.map(c=>{const p=c.produto||{}, pr=vgPior(c), d=pr?vgPct(vgPreco(pr),+c.preco_ref):null, ab=vgAbaixo(c).length, st=VG_ST[c.status]||VG_ST.aberto, conf=c.conferir_em&&c.conferir_em<=hoje&&['enviado','continua'].includes(c.status);
+      <div id="vgSO"></div><div id="vgL" style="margin-top:10px">${Ls.length?Ls.map(c=>{const p=c.produto||{}, pr=vgPior(c), d=pr?vgPct(vgPreco(pr),+c.preco_ref):null, ab=vgAbaixo(c).length, st=VG_ST[c.status]||VG_ST.aberto, conf=c.conferir_em&&c.conferir_em<=hoje&&['enviado','continua'].includes(c.status);
         return `<button class="card fcl" data-vgid="${c.id}" style="display:block;width:100%;text-align:left"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:8px;align-items:flex-start"><div style="min-width:0">
           <b>${esc(p.ref||p.cod||'')}${p.n?' · '+esc(p.n):''}</b><div class="hint">${esc(repName(c.rep))} · reclamação de <b>${esc(c.cliente||'—')}</b> · ${dbr(String(c.criado_em||'').slice(0,10))}${c.criado_por?' por '+esc(c.criado_por):''}</div>
           <div class="tags" style="margin-top:4px"><span class="tag">${st[1]} ${esc(st[0])}</span>${c.preco_ref?`<span class="tag">Preço do cliente ${brl(c.preco_ref)}</span>`:''}<span class="tag">${(c.anuncios||[]).length} anúncio${(c.anuncios||[]).length===1?'':'s'}</span>${ab?`<span class="tag" style="border-color:#e5484d;color:#e5484d">${ab} abaixo</span>`:''}${conf?'<span class="tag" style="border-color:#e5484d;color:#e5484d">⏰ conferir de novo</span>':c.conferir_em&&['enviado','continua'].includes(c.status)?`<span class="tag">conferir em ${dbr(c.conferir_em)}</span>`:''}</div></div>
           ${pr?`<div style="text-align:right;flex:none"><small class="hint">menor</small><div><b>${brl(vgPreco(pr))}</b></div>${d!=null?`<span class="vg-pill" style="background:${vgCor(d)}">${vgPctTxt(d)}</span>`:''}<div class="hint" style="font-size:12px">${esc(pr.loja||pr.site||'')}</div></div>`:''}</div></button>`}).join('')
         :`<div class="card"><b>${L1.length?'Nenhum caso com esses filtros.':'Nenhuma reclamação registrada ainda.'}</b><p class="hint">Quando um cliente de e-commerce reclamar que tem anúncio mais barato, toque em <b>+ Cliente reclamou de preço</b>.</p></div>`}</div>`;
     const qi=m.querySelector('[data-vgq]'); if(qi&&f._foco){qi.focus(); qi.setSelectionRange(qi.value.length,qi.value.length)}};
-  draw();
+  let CAI=null, caiAb=L('vgCai')!==0;
+  const drawCai=()=>{const b=m.querySelector('#vgSO'); if(!b||!CAI||!CAI.R.length) return; b.innerHTML=`<details class="card" style="margin-top:10px"${caiAb?' open':''} data-vgcaid><summary style="cursor:pointer"><b>📉 Vendas caindo na Palácio: ${CAI.R.length} itens para pesquisar o preço</b> <span class="hint">· sell-out de ${dbr(CAI.data)}</span></summary>
+     <p class="hint" style="margin:6px 0">Venda dos últimos 30 dias bem abaixo dos 30 anteriores, e a Palácio <b>tem estoque</b>, então a queda pode ser preço da concorrência.${CAI.semEst?` Outros ${CAI.semEst} itens caíram por falta de estoque e ficaram fora.`:''}</p>
+     ${CAI.R.map((x,k)=>`<div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:8px;border-top:1px solid var(--line,#2a3150);padding:6px 0"><div style="min-width:0"><b>${esc(x.i.k)}</b> · ${esc(String(x.i.d||'').slice(0,60))}<div class="hint" style="font-size:12px">${esc(repName(x.rep))} · vendeu <b>${x.v30}</b> nos últimos 30 dias contra <b>${x.ant}</b> antes (${vgPctTxt((x.v30/x.ant-1)*100)}) · estoque ${x.est} · custo ${brl(x.i.cu)}</div></div><button class="chip" data-vgcai="${k}" style="flex:none">🔎 Pesquisar preço</button></div>`).join('')}</details>`};
+  draw(); if(L1.length>=0) vgCaindo(L1).then(r=>{CAI=r; if(route==='vigia') drawCai()}).catch(()=>{});
+  const _draw=draw; draw=()=>{_draw(); drawCai()};
+  m.addEventListener('toggle',e=>{if(e.target.matches&&e.target.matches('[data-vgcaid]')){caiAb=e.target.open; LS('vgCai',caiAb?1:0)}},true);
   m.oninput=e=>{if(e.target.matches('[data-vgq]')){f.q=e.target.value; f._foco=1; sv(); draw()}};
   m.onchange=e=>{if(e.target.matches('[data-vgrep]')){f.rep=e.target.value; f._foco=0; sv(); draw()}};
   m.onclick=e=>{const t=e.target; if(t.closest('[data-vgnovo]')) return vgCaso({cnpj:'',cliente:'',rep:f.rep||'',anuncios:[],status:'aberto'});
     const s=t.closest('[data-vgst]'); if(s){f.st=s.dataset.vgst; f._foco=0; sv(); return draw()}
     if(t.closest('[data-vgpdf]')) return vgPdfEscolher(L1,f.rep);
+    const cb=t.closest('[data-vgcai]'); if(cb&&CAI){const x=CAI.R[+cb.dataset.vgcai], p=x.p; return vgCaso({cnpj:SO_CLIS['68422419'].matriz,cliente:'Palácio das Ferramentas',rep:x.rep,anuncios:[],status:'aberto',obs:`Venda caindo no sell-out (${x.v30} un. nos últimos 30 dias contra ${x.ant} antes).`,
+      produto:p?{id:p.id,cod:p.cod,ref:p.ref||'',n:p.descricao||'',img:p.img||'',ca:p.ca||'',cu:+x.i.cu||null}:{cod:x.i.k,ref:'',n:x.i.d,img:'',cu:+x.i.cu||null}})}
     const b=t.closest('[data-vgid]'); if(b) return vgCaso(L1.find(c=>String(c.id)===b.dataset.vgid))}}
 
 /* tela do caso: cliente, fábrica, produto, preço do cliente, anúncios, status */
@@ -7786,15 +7804,16 @@ async function vgCaso(c,id){const m=$('#main'); if(!c&&id){try{c=(await api('vig
   const precisaId=async()=>{if(c.id) return true; if(!c.cnpj||!c.rep) {toast('Escolha o cliente e a fábrica primeiro'); return false} vgHist(c,'Reclamação registrada'); return salvar()};
   const prodHtml=()=>{const p=c.produto; if(p) return `<div class="row" style="flex-wrap:nowrap;gap:10px;align-items:center">${p.img?`<img src="${esc(p.img)}" style="width:64px;height:64px;object-fit:contain;background:#fff;border-radius:8px" alt="">`:''}<div style="flex:1;min-width:0"><b>${esc(p.ref||p.cod)}</b> · ${esc(p.n||'')}</div><button class="chip" data-vgptroca>Trocar</button></div>`;
     if(!c.rep) return '<p class="hint">Escolha a fábrica acima para buscar o produto.</p>';
-    const q=norm(buscaP).trim(), qs=q.split(/\s+/).filter(Boolean); const L2=q.length<2?[]:CAT.filter(p=>{const T=norm([p.cod,p.ref,p.descricao,p.ca].join(' ')); return qs.every(w=>T.includes(w))}).sort((a,b)=>(norm(a.cod)===q?-1:0)-(norm(b.cod)===q?-1:0)).slice(0,30);
-    return `<input type="search" data-vgpq placeholder="Código, referência, CA ou nome do produto" value="${esc(buscaP)}" autocomplete="off"><div class="vg-prod">${L2.map(p=>`<button class="chip" data-vgp="${p.id}">${p.img?`<img src="${esc(p.img)}" style="width:28px;height:28px;object-fit:contain;vertical-align:middle;background:#fff;border-radius:4px;margin-right:6px" alt="">`:''}<b>${esc(p.cod)}</b>${p.ref&&p.ref!==p.cod?' ('+esc(p.ref)+')':''} · ${esc(String(p.descricao||'').slice(0,80))}</button>`).join('')||(q.length>=2?'<p class="hint">Nenhum produto encontrado nessa fábrica.</p>':'')}</div>`};
+    return `<input type="search" data-vgpq placeholder="Código, referência, CA ou nome do produto" value="${esc(buscaP)}" autocomplete="off"><div class="vg-prod">${prodLista()}</div>`};
+  const prodLista=()=>{const q=norm(buscaP).trim(), qs=q.split(/\s+/).filter(Boolean); const L2=q.length<2?[]:CAT.filter(p=>{const T=norm([p.cod,p.ref,p.descricao,p.ca].join(' ')); return qs.every(w=>T.includes(w))}).sort((a,b)=>(norm(a.cod)===q?-1:0)-(norm(b.cod)===q?-1:0)).slice(0,30);
+    return `${L2.map(p=>`<button class="chip" data-vgp="${p.id}">${p.img?`<img src="${esc(p.img)}" style="width:28px;height:28px;object-fit:contain;vertical-align:middle;background:#fff;border-radius:4px;margin-right:6px" alt="">`:''}<b>${esc(p.cod)}</b>${p.ref&&p.ref!==p.cod?' ('+esc(p.ref)+')':''} · ${esc(String(p.descricao||'').slice(0,80))}</button>`).join('')||(q.length>=2?'<p class="hint">Nenhum produto encontrado nessa fábrica.</p>':'')}`};
   const anHtml=(a,i)=>{const d=vgPct(vgPreco(a),+c.preco_ref), bad=d!=null&&d<=-VG_TOL&&!a.corrigido;
     return `<div class="vg-an${bad?' vg-bad':''}" data-vgai="${i}"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:8px;align-items:flex-start"><div style="min-width:0;flex:1">
        <b>${esc(a.loja||'Loja não informada')}</b> <span class="hint">· ${esc(a.site||vgSite(a.url)||'')}</span>${a.full?' <span class="tag">Full</span>':''}${a.corrigido?' <span class="tag" style="border-color:#4fd18b;color:#4fd18b">✅ corrigido</span>':''}
        ${a.titulo?`<div class="hint" style="font-size:13px">${esc(a.titulo)}</div>`:''}${a.url?`<div style="font-size:13px;word-break:break-all"><a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.url.length>70?a.url.slice(0,70)+'…':a.url)}</a></div>`:''}
        ${a.cli_cnpj?`<div style="font-size:13px;margin-top:2px">👥 <b>É cliente nosso:</b> ${esc(a.cli_nome||a.cli_cnpj)}${a.cli_v?' · vendedor '+esc(a.cli_v):''} <button class="chip" style="padding:0 8px" data-vgclix="${i}">não é</button></div>`:`<div data-vgsug="${i}"></div>`}
        <div class="hint" style="font-size:12px">visto em ${dbr(String(a.visto_em||'').slice(0,10))}${a.por?' por '+esc(a.por):''}</div></div>
-      <div style="text-align:right;flex:none"><b style="font-size:18px">${brl(vgPreco(a))}</b>${a.frete&&!a.frete_gratis?`<div class="hint" style="font-size:12px">${brl(a.preco)} + frete ${brl(a.frete)}</div>`:a.frete_gratis?'<div class="hint" style="font-size:12px">frete grátis</div>':''}${d!=null?`<div><span class="vg-pill" style="background:${vgCor(d)}">${vgPctTxt(d)}</span></div>`:''}</div></div>
+      <div style="text-align:right;flex:none"><b style="font-size:18px">${brl(vgPreco(a))}</b>${vgCusto(c,a)}${a.frete&&!a.frete_gratis?`<div class="hint" style="font-size:12px">${brl(a.preco)} + frete ${brl(a.frete)}</div>`:a.frete_gratis?'<div class="hint" style="font-size:12px">frete grátis</div>':''}${d!=null?`<div><span class="vg-pill" style="background:${vgCor(d)}">${vgPctTxt(d)}</span></div>`:''}</div></div>
       <div data-vgprt="${i}">${a.print?'<span class="hint">carregando print…</span>':''}</div>
       <div class="row" style="gap:6px;flex-wrap:wrap"><button class="chip" data-vgped="${i}">✏️ Editar</button><label class="chip" style="cursor:pointer">📷 ${a.print?'Trocar print':'Anexar print'}<input type="file" accept="image/*" data-vgpf="${i}" hidden></label>
        <button class="chip" data-vgcor="${i}">${a.corrigido?'↩︎ Ainda abaixo':'✅ Corrigiu'}</button><button class="chip" data-vgdel="${i}">🗑 Tirar</button></div></div>`};
@@ -7803,7 +7822,7 @@ async function vgCaso(c,id){const m=$('#main'); if(!c&&id){try{c=(await api('vig
      <div class="sec">🏷️ ${c.id?'Reclamação de preço':'Cliente reclamou de preço'}</div>
      <div class="card vgc"><b>1. Quem reclamou</b>${c.cnpj?`<div class="row" style="justify-content:space-between"><span><b>${esc(c.cliente)}</b> <span class="hint">${esc(fmtCnpj(c.cnpj))}</span></span><button class="chip" data-vgctroca>Trocar</button></div>`:'<div id="vgCli"></div>'}</div>
      <div class="card vgc"><b>2. Fábrica e produto</b><div class="row" style="gap:6px;flex-wrap:wrap">${R.map(r=>`<button class="chip${c.rep===r.id?' on':''}" data-vgrep="${esc(r.id)}">${esc(r.nome)}</button>`).join('')}</div>${prodHtml()}</div>
-     <div class="card vgc"><b>3. Preço que o cliente pratica no anúncio dele</b><div class="row"><input data-vgref inputmode="decimal" placeholder="R$ 0,00" value="${c.preco_ref?String(c.preco_ref).replace('.',','):''}" style="max-width:160px"><span class="hint">Os anúncios abaixo disso ficam marcados (vermelho a partir de ${VG_TOL}% abaixo).</span></div>
+     <div class="card vgc"><b>3. Preço que o cliente pratica no anúncio dele</b>${(c.produto||{}).cu?`<div class="hint">Custo de compra do cliente (sell-out): <b>${brl(c.produto.cu)}</b>. Anúncio abaixo disso fica marcado em vinho.</div>`:''}<div class="row"><input data-vgref inputmode="decimal" placeholder="R$ 0,00" value="${c.preco_ref?String(c.preco_ref).replace('.',','):''}" style="max-width:160px"><span class="hint">Os anúncios abaixo disso ficam marcados (vermelho a partir de ${VG_TOL}% abaixo).</span></div>
       <textarea data-vgobs rows="2" placeholder="Observação (ex.: o cliente mandou print no WhatsApp, anúncio dele tem frete grátis…)">${esc(c.obs||'')}</textarea></div>
      ${c.produto||c.rep?`<div class="card vgc"><b>4. Procurar os anúncios</b><p class="hint" style="margin:0">Abre a busca pronta em outra aba. Achou um anúncio mais barato? Copie o link e cole aqui embaixo.</p>
       <div class="row"><input data-vgbq value="${esc(buscaP2||q)}" style="flex:1;min-width:200px" aria-label="Texto da busca"></div><div class="vg-bus">${VG_BUSCAS.map(([n],k)=>`<button class="chip" data-vgbus="${k}">🔗 ${esc(n)}</button>`).join('')}<button class="btn sm" data-vgml>🔎 Buscar no Mercado Livre aqui</button></div>
@@ -7842,7 +7861,7 @@ async function vgCaso(c,id){const m=$('#main'); if(!c&&id){try{c=(await api('vig
   let anFoco=null; draw();
   m.onpaste=e=>{const fs=[...((e.clipboardData&&e.clipboardData.files)||[])].filter(f=>/^image\//.test(f.type)); if(!fs.length) return; const box=e.target.closest&&e.target.closest('[data-vgai]'); const i=box?+box.dataset.vgai:anFoco;
     if(i==null||!c.anuncios[i]) return toast('Toque no anúncio antes de colar o print'); e.preventDefault(); anPrint(i,fs[0])};
-  m.oninput=e=>{const t=e.target; if(t.matches('[data-vgpq]')){buscaP=t.value; const pos=t.selectionStart; draw(); const n=m.querySelector('[data-vgpq]'); if(n){n.focus(); n.setSelectionRange(pos,pos)}}
+  m.oninput=e=>{const t=e.target; if(t.matches('[data-vgpq]')){buscaP=t.value; const L=m.querySelector('.vg-prod'); if(L) L.innerHTML=prodLista()}
     if(t.matches('[data-vgbq]')) buscaP2=t.value};
   m.onchange=async e=>{const t=e.target; if(t.matches('[data-vgref]')){c.preco_ref=vgNum(t.value)||null; mudou=true; if(c.id) await salvar(); draw()}
     if(t.matches('[data-vgobs]')){c.obs=t.value; mudou=true}
@@ -7854,7 +7873,7 @@ async function vgCaso(c,id){const m=$('#main'); if(!c&&id){try{c=(await api('vig
     if((b=d('cli'))){const C=await clientes(); const x=C.find(y=>y.cnpj===b.dataset.cli)||{}; c.cnpj=b.dataset.cli; c.cliente=x.fa||x.n||''; mudou=true; if(!c.rep){const rr=Object.keys(x.reps||{}).map(h=>REPID[h]).filter(Boolean); if(rr.length===1){c.rep=rr[0]; await carregaCat()}} return draw()}
     if(d('vgctroca')){c.cnpj=''; c.cliente=''; return draw()}
     if((b=d('vgrep'))){if(c.rep===b.dataset.vgrep) return; c.rep=b.dataset.vgrep; c.produto=null; buscaP=''; RES=null; resMsg=''; mudou=true; await carregaCat(); return draw()}
-    if((b=d('vgp'))){const p=CAT.find(x=>String(x.id)===b.dataset.vgp); if(p){c.produto={id:p.id,cod:p.cod,ref:p.ref||'',n:p.descricao||'',img:p.img||'',ca:p.ca||''}; buscaP2=''; RES=null; mudou=true} return draw()}
+    if((b=d('vgp'))){const p=CAT.find(x=>String(x.id)===b.dataset.vgp); if(p){c.produto={id:p.id,cod:p.cod,ref:p.ref||'',n:p.descricao||'',img:p.img||'',ca:p.ca||'',...(c.produto&&c.produto.cu&&c.produto.id===p.id?{cu:c.produto.cu}:{})}; buscaP2=''; RES=null; mudou=true} return draw()}
     if(d('vgptroca')){c.produto=null; return draw()}
     if((b=d('vgbus'))){const q=(m.querySelector('[data-vgbq]')||{}).value||vgBuscaTxt(c); window.open(VG_BUSCAS[+b.dataset.vgbus][1](q),'_blank','noopener'); return}
     if(d('vgml')){const q=(m.querySelector('[data-vgbq]')||{}).value||vgBuscaTxt(c); resMsg='Buscando no Mercado Livre…'; RES=null; draw();
@@ -7910,7 +7929,7 @@ async function vgPdf(C,fab,btn){const b0=btn?btn.textContent:''; if(btn){btn.dis
         fill(SOFT); doc.roundedRect(M,y,CW,bx,2,2,'F'); fill(cor); doc.roundedRect(M,y,1.8,bx,.9,.9,'F'); const tw=CW-(pr?pw+12:8);
         ink(NAVY); fnt(true,10); doc.text(t(a.loja||'Loja não informada').slice(0,60),M+5,y+6); fnt(false,8); ink(GREY); doc.text(t([a.site||vgSite(a.url),a.cnpj?'CNPJ '+fmtCnpj(a.cnpj):'','visto em '+dbr(String(a.visto_em||'').slice(0,10))].filter(Boolean).join('  ·  ')),M+5,y+10.5);
         fnt(true,13); ink(NAVY); doc.text(brl(vgPreco(a)),M+5,y+17.5); if(d!=null){fnt(true,9); const s=vgPctTxt(d).replace('−','-')+' vs cliente', sw=doc.getTextWidth(s)+5, px=M+5+doc.getTextWidth(brl(vgPreco(a)))*13/9+6; fnt(true,9); fill(cor); doc.roundedRect(px,y+13.6,sw,5.4,2.7,2.7,'F'); ink([255,255,255]); doc.text(s,px+2.5,y+17.6)}
-        fnt(false,7.5); ink(GREY); const det=[a.frete_gratis?'frete grátis':a.frete?`${brl(a.preco)} + frete ${brl(a.frete)}`:'',a.full?'Full':'',a.obs||''].filter(Boolean).join('  ·  '); if(det) doc.text(t(det).slice(0,110),M+5,y+21.5);
+        fnt(false,7.5); ink(GREY); const det=[vgCusto(c,a,1).toUpperCase(),a.frete_gratis?'frete grátis':a.frete?`${brl(a.preco)} + frete ${brl(a.frete)}`:'',a.full?'Full':'',a.obs||''].filter(Boolean).join('  ·  '); if(det) doc.text(t(det).slice(0,110),M+5,y+21.5);
         if(a.url){ink([31,111,209]); fnt(false,7); const ul=doc.splitTextToSize(t(a.url),tw-2).slice(0,2); doc.textWithLink(ul[0],M+5,y+bx-2.5-(ul.length-1)*3,{url:a.url}); if(ul[1]) doc.text(ul[1],M+5,y+bx-2.5)}
         if(pr){doc.addImage(pr.d,'JPEG',M+CW-pw-3,y+3,pw,ph); doc.setDrawColor(...LINE); doc.rect(M+CW-pw-3,y+3,pw,ph)} y+=bx+3}
       if(!A.length){fnt(false,9); ink(GREY); doc.text('Nenhum anúncio abaixo do preço do cliente neste produto (ou já foram corrigidos).',M+4,y+4); y+=8} y+=4}

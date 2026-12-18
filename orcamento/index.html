@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Chamae · Seu orçamento</title>
+<meta name="robots" content="noindex,nofollow">
+<meta property="og:title" content="🧾 Chamae · Seu orçamento">
+<meta property="og:description" content="Veja os itens com foto, CA e ficha técnica, e aprove com um toque.">
+<meta property="og:image" content="https://chamaeescritorio1-boop.github.io/medix-luvas/chamae/icon-512.png">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#1c2340">
+<link rel="icon" href="../chamae/icon-192.png">
+<style>
+:root{--navy:#1c2340;--navy2:#121833;--gold:#f2b632;--ok:#16a34a;--bad:#c62828;--ink:#18213a;--muted:#5b6580;--line:#e3e8f0}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#eef1f6}
+body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);padding:14px 12px 30px;min-height:100vh}
+.wrap{max-width:620px;margin:0 auto;display:grid;gap:12px}
+button{font:inherit;cursor:pointer;border:0}
+a{color:#294680}
+.hd{background:linear-gradient(160deg,#2b3563,var(--navy) 55%,var(--navy2));color:#fff;border-radius:20px;padding:16px 18px 18px;box-shadow:0 12px 30px rgba(20,25,50,.25)}
+.hd .top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.hd img{height:36px;border-radius:6px;background:#fff}
+.tag{background:#ffffff1c;border:1px solid #ffffff33;border-radius:999px;padding:5px 11px;font-size:12px;font-weight:700;letter-spacing:.04em;white-space:nowrap}
+.hd h1{font-size:22px;margin-top:14px;line-height:1.2}
+.hd p{color:#c9d0ea;font-size:14px;margin-top:4px;line-height:1.45}
+.kp{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:8px;margin-top:14px}
+.kp div{background:#ffffff12;border:1px solid #ffffff22;border-radius:12px;padding:8px 10px;min-width:0}
+.kp span{display:block;font-size:10px;color:#b9c1dd;text-transform:uppercase;letter-spacing:.08em;font-weight:700}
+.kp b{display:block;font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.box{background:#fff;border-radius:18px;padding:16px 18px;box-shadow:0 6px 18px rgba(20,25,50,.08)}
+.box h2{font-size:16px;margin-bottom:10px}
+.rec{font-size:15px;line-height:1.5;white-space:pre-wrap}
+.vid{position:relative;padding-top:56.25%;border-radius:14px;overflow:hidden;background:#000}
+.vid iframe,.vid video{position:absolute;inset:0;width:100%;height:100%;border:0}
+.it{display:grid;grid-template-columns:72px 1fr;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.it:first-of-type{border-top:0;padding-top:0}
+.ph{width:72px;height:72px;border-radius:12px;background:#f3f5f9 center/contain no-repeat;border:1px solid var(--line);display:grid;place-items:center;color:#a2abc2;font-size:26px}
+.it .ds{font-weight:700;font-size:14.5px;line-height:1.3}
+.it .cd{color:var(--muted);font-size:12.5px;margin-top:2px}
+.bd{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.bd span,.bd a{font-size:12px;font-weight:700;border-radius:999px;padding:3px 9px;background:#eef1f6;color:#33405f;text-decoration:none}
+.bd .ca{background:#e7f6ec;color:#11622f}
+.bd a{background:#e8eefc;color:#294680}
+.pr{display:flex;justify-content:space-between;gap:8px;margin-top:8px;font-size:13.5px;color:var(--muted);flex-wrap:wrap}
+.pr b{color:var(--ink);font-size:15px}
+.gr{font-size:12.5px;color:var(--muted);margin-top:4px}
+.tot{display:flex;justify-content:space-between;align-items:baseline;border-top:2px solid var(--ink);margin-top:10px;padding-top:12px}
+.tot b{font-size:22px}
+.sm{font-size:12.5px;color:var(--muted);line-height:1.5;margin-top:8px}
+.q{display:grid;gap:10px}
+.btn{display:flex;align-items:center;gap:12px;text-align:left;border-radius:14px;padding:13px 15px;font-weight:800;font-size:16px;line-height:1.2;width:100%;border:2px solid var(--line);background:#fff;color:var(--ink);text-decoration:none}
+.btn small{display:block;font-weight:600;font-size:13px;opacity:.85;margin-top:3px}
+.btn .e{font-size:22px}
+.btn.g{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn.y{background:var(--gold);border-color:var(--gold);color:#1c1600}
+.btn.wa{background:#e9f9ef;border-color:#bfe9cf;color:#0f5c2c}
+.lbl{font-size:12px;font-weight:800;letter-spacing:.1em;color:var(--muted);text-transform:uppercase;margin:14px 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:2px solid #d5dae6;border-radius:999px;padding:9px 13px;font-weight:700;font-size:14.5px;color:var(--ink);background:#fff}
+.chip.on{background:var(--navy);border-color:var(--navy);color:#fff}
+input,textarea{width:100%;border:2px solid #d5dae6;border-radius:12px;padding:11px;font:inherit;font-size:16px;color:var(--ink)}
+textarea{min-height:90px;resize:vertical}
+input:focus,textarea:focus{outline:none;border-color:var(--navy)}
+.big{margin-top:16px;background:var(--ok);color:#fff;border-radius:14px;padding:15px;text-align:center;font-weight:900;font-size:17px;width:100%}
+.big[disabled]{opacity:.6}
+.back{margin-top:8px;background:none;color:var(--muted);font-weight:700;width:100%;padding:10px}
+.err{color:var(--bad);font-weight:700;margin-top:10px;font-size:14px}
+.ok{text-align:center;padding:26px 18px}
+.ok .e{font-size:54px}
+.ok h2{font-size:24px;margin:6px 0 8px}
+.ok p{font-size:15px;line-height:1.5;color:#2b3450}
+.ban{background:#fff7e0;border:1px solid #f2d27a;border-radius:14px;padding:10px 14px;font-size:14px;line-height:1.45}
+.ftr{font-size:12px;color:var(--muted);text-align:center}
+.load{text-align:center;padding:80px 20px;color:var(--muted);font-weight:700}
+.prt{background:none;color:#294680;font-weight:700;font-size:14px;padding:6px 0}
+@media print{body{background:#fff;padding:0}.noprint{display:none!important}.box,.hd{box-shadow:none}.hd{-webkit-print-color-adjust:exact;print-color-adjust:exact}.it{break-inside:avoid}}
+</style></head>
+<body><div class="wrap" id="app"><div class="load">🧾 Abrindo seu orçamento…</div></div>
+<script>
+const SB='https://jmpvmyyokikpwphwylob.supabase.co', KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImptcHZteXlva2lrcHdwaHd5bG9iIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIyMTc1MzEsImV4cCI6MjEwNzc5MzUzMX0.e5XT2R7eOj3x-ZYcRFkY4OFg0QEr3_guxT6-W0xpnfY';
+const LOGO='../chamae/logo.jpg';
+const T=new URLSearchParams(location.search).get('t')||'';
+const $=s=>document.querySelector(s), app=$('#app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const brl=v=>(+v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const num=v=>(+v||0).toLocaleString('pt-BR',{maximumFractionDigits:2});
+const REPN={sigma:'Sigma',marluvas:'Marluvas',medix:'Medix',marcon:'Marcon',camper:'Camper',zm:'ZM',cid:'CID',fortlev:'Fortlev',ultrasafe:'Ultra Safe'};
+const rep=r=>REPN[(r||'').toLowerCase().replace(/\s/g,'')]||(r||'');
+const cap=s=>String(s||'').toLowerCase().replace(/(^|\s)\S/g,c=>c.toUpperCase());
+const nome1=s=>cap(String(s||'').trim().split(/\s+/)[0]||'');
+const nnum=n=>String(n||'').replace(/^\d{4}-0*/,'');
+const httpsOk=u=>/^https:\/\//i.test(String(u||''));
+async function rpc(fn,body){const r=await fetch(SB+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'},body:JSON.stringify(body)}); const tx=await r.text(); let j=null; try{j=tx?JSON.parse(tx):null}catch(e){} if(!r.ok){const m=(j&&(j.message||j.hint))||tx||('HTTP '+r.status); throw new Error(m)} return j}
+let D=null;
+function videoHtml(u){
+  if(!httpsOk(u)) return '';
+  let m=u.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{6,})/i);
+  if(m) return `<div class="vid"><iframe src="https://www.youtube-nocookie.com/embed/${m[1]}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen title="Vídeo do vendedor"></iframe></div>`;
+  m=u.match(/drive\.google\.com\/file\/d\/([\w-]+)/i)||u.match(/drive\.google\.com\/open\?id=([\w-]+)/i);
+  if(m) return `<div class="vid"><iframe src="https://drive.google.com/file/d/${m[1]}/preview" allow="autoplay" allowfullscreen title="Vídeo do vendedor"></iframe></div>`;
+  if(/\.(mp4|webm|mov)(\?|$)/i.test(u)) return `<div class="vid"><video src="${esc(u)}" controls playsinline preload="metadata"></video></div>`;
+  return `<a class="btn" href="${esc(u)}" target="_blank" rel="noopener"><span class="e">▶️</span><div>Assistir o vídeo do vendedor<small>abre em outra aba</small></div></a>`;
+}
+const fone=()=>String((D.extra&&D.extra.fone)||'').replace(/\D/g,'');
+function waLink(){const f=fone(); if(f.length<10) return ''; const t=`Olá ${nome1(D.vendedor)}! Sobre o orçamento ${rep(D.rep)} nº ${nnum(D.num)}:`; return 'https://wa.me/'+(f.length<=11?'55'+f:f)+'?text='+encodeURIComponent(t)}
+function itemHtml(i){
+  const img=httpsOk(i.img)?`style="background-image:url('${esc(i.img).replace(/'/g,'%27')}')"`:'';
+  const pu=+i.pu||0, ipi=+i.ipi||0, qt=+i.qt||0, sub=qt*pu*(1+ipi/100);
+  const gq=i.gq&&typeof i.gq==='object'?Object.entries(i.gq).filter(([k,v])=>+v>0).map(([k,v])=>`${esc(k)}: ${esc(v)}`).join(' · '):'';
+  return `<div class="it"><div class="ph" ${img}>${img?'':'📦'}</div><div>
+    <div class="ds">${esc(i.desc||'')}</div><div class="cd">Cód. ${esc(i.cod||'')}${i.un?' · '+esc(i.un):''}</div>
+    <div class="bd">${i.ca?`<span class="ca">CA ${esc(i.ca)}</span>`:''}${httpsOk(i.ficha)?`<a href="${esc(i.ficha)}" target="_blank" rel="noopener">📄 Ficha técnica</a>`:''}${+i.lt>0?`<span>Entrega ~${esc(i.lt)} dias</span>`:''}</div>
+    ${gq?`<div class="gr">Grade: ${gq}</div>`:''}
+    <div class="pr"><span>${num(qt)} × ${brl(pu)}${ipi?` + IPI ${num(ipi)}%`:''}</span><b>${brl(sub)}</b></div></div></div>`;
+}
+function principal(){
+  const oi=nome1(D.comprador), x=D.extra||{}, its=D.itens||[];
+  const virou=/transmitido|aprovado|atg|finalizado/i.test(D.status||'');
+  const val=x.validade?new Date(x.validade+'T12:00:00').toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'2-digit'}):'';
+  const wa=waLink();
+  const pz=String(D.prazo||'').replace(/^\[\d+\]\s*/,'').trim();
+  const soma=its.reduce((t,i)=>t+(+i.qt||0)*(+i.pu||0)*(1+(+i.ipi||0)/100),0), dif=Math.round(((+D.total||0)-soma)*100)/100;
+  app.innerHTML=`<div class="hd"><div class="top"><img src="${LOGO}" alt="Chamae"><span class="tag">ORÇAMENTO Nº ${esc(nnum(D.num))||'—'}</span></div>
+    <h1>${oi?'Olá, '+esc(oi)+'!':'Olá!'} Seu orçamento ${esc(rep(D.rep))}</h1>
+    <p>${esc(D.cliente||'')}${D.vendedor?' · vendedor '+esc(cap(D.vendedor)):''}</p>
+    <div class="kp"><div><span>Total</span><b>${brl(D.total)}</b></div><div><span>Pagamento</span><b>${pz?esc(pz)+(/^\d+$/.test(pz)?' dias':''):'—'}</b></div><div><span>${val?'Válido até':'Itens'}</span><b>${val||its.length}</b></div></div></div>
+  ${virou?`<div class="ban">✅ Este orçamento já virou pedido. Obrigado pela confiança!</div>`:''}
+  ${x.video||x.recado?`<div class="box">${x.recado?`<h2>💬 Recado do ${esc(nome1(D.vendedor)||'vendedor')}</h2><div class="rec">${esc(x.recado)}</div>`:''}${x.video?`<div style="margin-top:${x.recado?12:0}px">${videoHtml(x.video)}</div>`:''}</div>`:''}
+  <div class="box"><h2>🧾 Itens (${its.length})</h2>${its.map(itemHtml).join('')}
+    ${Math.abs(dif)>=0.01&&its.length?`<div class="pr" style="margin-top:10px"><span>${dif>0?'Frete e outros acréscimos':'Desconto'}</span><b>${brl(dif)}</b></div>`:''}<div class="tot"><span>Total com IPI</span><b>${brl(D.total)}</b></div>
+    <div class="sm">${D.lead?`Prazo de entrega estimado: até ${esc(D.lead)} dias após o pedido. `:''}${D.obs?esc(D.obs):''}</div>
+    <div class="noprint" style="text-align:right"><button class="prt" id="pr">🖨️ Imprimir / salvar em PDF</button></div></div>
+  <div class="box noprint" id="acao">${D.resposta?respHtml():`<h2>E aí, vamos seguir?</h2><div class="q">
+    <button class="btn g" data-r="fechar"><span class="e">✅</span><div>Aprovar o orçamento<small>O vendedor confirma o pedido com você</small></div></button>
+    <button class="btn y" data-r="ajustar"><span class="e">✏️</span><div>Quero ajustar algo<small>Preço, prazo, quantidade, item…</small></div></button>
+    <button class="btn" data-r="nao"><span class="e">🤝</span><div>Dessa vez não<small>Conte o motivo, se quiser</small></div></button></div>`}
+    ${wa?`<a class="btn wa" style="margin-top:10px" href="${wa}" target="_blank" rel="noopener"><span class="e">💬</span><div>Falar com ${esc(nome1(D.vendedor)||'o vendedor')} no WhatsApp</div></a>`:''}</div>
+  <div class="ftr">Grupo Chamae Representações</div>`;
+  $('#pr').onclick=()=>window.print();
+  app.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>tela(b.dataset.r));
+  const mu=$('#mud'); if(mu) mu.onclick=()=>{D.resposta=null; principal(); $('#acao').scrollIntoView({behavior:'smooth'})};
+}
+const RES={fechar:['✅','Orçamento aprovado!','já vai te chamar para confirmar o pedido.'],ajustar:['✏️','Pedido de ajuste enviado!','vai ajustar e te manda a nova versão.'],nao:['🤝','Resposta recebida!','agradece. Quando precisar, é só chamar.']};
+function respHtml(){const m=RES[D.resposta]||RES.fechar, v=esc(nome1(D.vendedor)||'Nosso vendedor');
+  return `<div class="ok"><div class="e">${m[0]}</div><h2>${m[1]}</h2><p><b>${v}</b> ${m[2]}</p>${D.detalhe&&D.detalhe.texto?`<p class="sm">Seu recado: “${esc(D.detalhe.texto)}”</p>`:''}<button class="back" id="mud">Mudar minha resposta</button></div>`}
+function chipsSel(box,multi){box.onclick=e=>{const c=e.target.closest('.chip'); if(!c) return; if(!multi) box.querySelectorAll('.chip').forEach(x=>x!==c&&x.classList.remove('on')); c.classList.toggle('on')}}
+const sel=box=>[...box.querySelectorAll('.chip.on')].map(c=>c.dataset.v||c.textContent.trim());
+function tela(r){
+  const a=$('#acao'); let body='';
+  if(r==='fechar') body=`<h2>✅ Aprovar o orçamento</h2><div class="lbl">Nº da sua O.C. (se tiver)</div><input id="oc" maxlength="40" placeholder="Ex.: 4502473595">
+    <div class="lbl">Recado (opcional)</div><textarea id="tx" maxlength="600" placeholder="Ex.: data de entrega, quem recebe, endereço…"></textarea>
+    <button class="big" id="ok">Confirmar aprovação</button>`;
+  if(r==='ajustar') body=`<h2>✏️ O que você quer ajustar?</h2><div class="chips" id="ch"><button class="chip">Preço</button><button class="chip">Prazo de pagamento</button><button class="chip">Quantidade</button><button class="chip">Trocar item</button><button class="chip">Prazo de entrega</button><button class="chip">Frete</button></div>
+    <div class="lbl">Conte para a gente</div><textarea id="tx" maxlength="600" placeholder="Ex.: preciso do item X no tamanho 42…"></textarea>
+    <button class="big" id="ok" style="background:var(--gold);color:#1c1600">Enviar pedido de ajuste</button>`;
+  if(r==='nao') body=`<h2>🤝 Tudo bem!</h2><div class="lbl">Motivo (opcional)</div><div class="chips" id="ch"><button class="chip">Preço</button><button class="chip">Prazo de entrega</button><button class="chip">Já comprei de outro</button><button class="chip">Era só cotação</button><button class="chip">Projeto adiado</button></div>
+    <div class="lbl">Posso falar com você de novo daqui a</div><div class="chips" id="dd"><button class="chip" data-v="15">15 dias</button><button class="chip on" data-v="30">30 dias</button><button class="chip" data-v="60">60 dias</button><button class="chip" data-v="90">90 dias</button></div>
+    <button class="big" id="ok" style="background:var(--navy)">Enviar</button>`;
+  a.innerHTML=body+`<div class="err" id="er"></div><button class="back" id="vt">‹ Voltar</button>`;
+  const ch=$('#ch'), dd=$('#dd'); if(ch) chipsSel(ch,true); if(dd) chipsSel(dd,false);
+  $('#vt').onclick=principal; a.scrollIntoView({behavior:'smooth'});
+  $('#ok').onclick=async()=>{const b=$('#ok'); b.disabled=true; $('#er').textContent='';
+    const det={via:'orcamento-link'}; const tx=$('#tx'), oc=$('#oc');
+    let t=tx&&tx.value.trim()||''; if(oc&&oc.value.trim()){det.oc=oc.value.trim().slice(0,40); t='O.C. '+det.oc+(t?' — '+t:'')}
+    if(ch){const v=sel(ch); if(v.length){det[r==='nao'?'motivo':'itens']=v.join(', '); if(r==='ajustar') t=v.join(', ')+(t?' — '+t:'')}}
+    if(t) det.texto=t.slice(0,600);
+    if(dd){const v=sel(dd); det.dias=+(v[0]||30)}
+    try{await rpc('retorno_responder',{p_token:T,p_resposta:r,p_detalhe:det}); D.resposta=r; D.detalhe=det; principal(); $('#acao').scrollIntoView({behavior:'smooth'})}
+    catch(e){b.disabled=false; $('#er').textContent='Não consegui enviar ('+e.message+'). Tente de novo em instantes.'}};
+}
+(async()=>{
+  if(!T){app.innerHTML='<div class="load">Link incompleto. Peça um novo ao seu vendedor Chamae.</div>'; return}
+  try{D=await rpc('orcamento_vivo_ver',{p_token:T})}catch(e){app.innerHTML='<div class="load">Não consegui abrir agora. Tente de novo em instantes.</div>'; return}
+  if(!D){app.innerHTML='<div class="load">Esse link não existe mais. Peça um novo ao seu vendedor Chamae.</div>'; return}
+  if(D.expirado){app.innerHTML=`<div class="load">Este orçamento passou da validade. Peça a versão atualizada${D.vendedor?' ao '+esc(nome1(D.vendedor)):''}.</div>`; return}
+  principal();
+})();
+</script>
+</body></html>

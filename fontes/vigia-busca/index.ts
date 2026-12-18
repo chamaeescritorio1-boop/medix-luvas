@@ -87,13 +87,20 @@ Responda "sim" se é o mesmo item; "nao" se é outro modelo, outra marca, outra 
 Responda SOMENTE com JSON: {"r":[{"i":0,"v":"sim|nao|talvez","m":"motivo curto (até 8 palavras)"}]} com todos os índices recebidos.`;
 async function iaMesmo(prod: any, itens: any[]) {
   const key = Deno.env.get('GROQ_API_KEY'); if (!key) throw new Error('Falta a chave da IA (GROQ_API_KEY) no Supabase.');
-  const user = 'PRODUTO: ' + JSON.stringify({ marca: prod.marca, codigo: prod.cod, referencia: prod.ref, descricao: prod.n, ca: prod.ca || undefined }) + '\nANÚNCIOS:\n' + itens.slice(0, 40).map((x, i) => `${i}. ${String(x.titulo || '').slice(0, 160)} | loja: ${String(x.loja || '').slice(0, 40)} | R$ ${x.preco}`).join('\n');
-  const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-    method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model: await modelo(key), temperature: 0, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: IA_SIS }, { role: 'user', content: user }] }),
-  });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error('A IA não respondeu (' + (j.error?.message || r.status) + ')');
+  const user = 'PRODUTO: ' + JSON.stringify({ marca: prod.marca, codigo: prod.cod, referencia: prod.ref, descricao: prod.n, ca: prod.ca || undefined }) + '\nANÚNCIOS:\n' + itens.slice(0, 40).map((x, i) => `${i}. ${String(x.titulo || '').slice(0, 110)} | R$ ${x.preco}`).join('\n');
+  // 18/12: se um modelo bater no limite por minuto da Groq, tenta os outros (cada modelo tem limite próprio)
+  const prim = await modelo(key); const fila = [prim, ...PREF_GROQ.filter((m) => m !== prim)]; let j: any = {}, ok = false, ultimo = '';
+  for (const md of fila) {
+    const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: md, temperature: 0, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: IA_SIS }, { role: 'user', content: user }] }),
+    });
+    j = await r.json().catch(() => ({}));
+    if (r.ok) { ok = true; break; }
+    ultimo = j.error?.message || String(r.status);
+    if (!(r.status === 429 || r.status === 413 || r.status === 404 || r.status === 400 || r.status >= 500)) break;
+  }
+  if (!ok) throw new Error('A IA não respondeu (' + ultimo.slice(0, 120) + ')');
   const o = JSON.parse(j.choices?.[0]?.message?.content || '{}');
   return (o.r || []).map((x: any) => ({ i: Number(x.i), v: ['sim', 'nao', 'talvez'].includes(x.v) ? x.v : 'talvez', m: String(x.m || '').slice(0, 80) }));
 }
@@ -121,7 +128,7 @@ async function conferir(a: any) {
   if (r.status === 404 || r.status === 410) return { url: u, preco: 0, ativo: false };
   if (!r.ok) return { url: u, erro: 'a loja recusou (' + r.status + ')' };
   const h = (await r.text()).slice(0, 1_500_000);
-  const p = precoDoHtml(h);
+  const p = precoPagina(h).preco;
   return p ? { url: u, preco: p, ativo: true } : { url: u, erro: 'não achei o preço na página' };
 }
 
@@ -153,7 +160,16 @@ async function mapaDoSite(host: string) {
     for (const b of x.matchAll(/<url>([\s\S]*?)<\/url>/gi)) { const loc = (b[1].match(/<loc>\s*(?:<!\[CDATA\[)?([^<\s\]]+)/i) || [])[1]; if (!loc) continue; const tt = (b[1].match(/<image:title>\s*(?:<!\[CDATA\[)?([^<\]]+)/i) || [])[1] || ''; urls.push([loc.replace(/&amp;/g, '&'), tt.trim()]); } }
   const v = { t: Date.now(), v: [...new Map(urls.map((x) => [x[0], x])).values()], dis }; smCache.set(host, v); if (smCache.size > 10) smCache.delete(smCache.keys().next().value!); return v;
 }
-function precoPagina(h: string) { const p = precoDoHtml(h); if (p) return p; const v = [...h.matchAll(/data-price-amount=["']([\d.]+)["']/gi)].map((m) => Number(m[1])).filter((x) => x > 0); return v.length ? Math.min(...v) : 0; }
+/* 18/12: preço à vista/Pix/boleto mostrado na página (o JSON-LD costuma trazer o preço do cartão/parcelado) */
+function precoAVista(h: string, base: number) {
+  const t = h.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ').replace(/\s+/g, ' ').slice(0, 400_000);
+  const vals: number[] = [];
+  for (const m of t.matchAll(/(?:pix|[àa] vista|boleto)[^R$]{0,40}R\$\s*([\d.]+,\d{2})|R\$\s*([\d.]+,\d{2})[^R$\d]{0,40}(?:no pix|via pix|[àa] vista|no boleto|pagando (?:no|via) pix)/gi)) { const v = num(m[1] || m[2]); if (v) vals.push(v); }
+  const ok = vals.filter((v) => !base || (v <= base * 1.001 && v >= base * 0.6));
+  return ok.length ? Math.min(...ok) : 0;
+}
+function precoPagina(h: string) { const p0 = precoPagina0(h); const av = precoAVista(h, p0); return { preco: av || p0, cheio: av && av < p0 ? p0 : 0 }; }
+function precoPagina0(h: string) { const p = precoDoHtml(h); if (p) return p; const v = [...h.matchAll(/data-price-amount=["']([\d.]+)["']/gi)].map((m) => Number(m[1])).filter((x) => x > 0); return v.length ? Math.min(...v) : 0; }
 async function noSite(b: any) {
   const host = String(b.site || '').toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^www\./, '');
   if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(host) || /^(localhost|\d+\.\d+\.\d+\.\d+)$/.test(host)) throw new Error('site inválido');
@@ -163,7 +179,7 @@ async function noSite(b: any) {
   const achou = M.v.filter(([u, t]) => { const s = semAcento(dec(u.replace(/\/+$/, '').split('/').pop() || '') + ' ' + t); return res.some((r) => r.test(s)); }).slice(0, 5);
   const itens = await Promise.all(achou.map(async ([u, t]) => { const path = (() => { try { return new URL(u).pathname; } catch { return '/'; } })(); if (!permitido(path, M.dis)) return null;
     try { const h = await txt(u, 2_000_000); const og = (h.match(/property=["']og:title["'][^>]*content=["']([^"']+)/i) || [])[1]; const img = (h.match(/property=["']og:image["'][^>]*content=["']([^"']+)/i) || [])[1] || '';
-      return { url: u, site: host, loja: b.loja || host, titulo: t || og || '', preco: precoPagina(h), img }; } catch (e) { return { url: u, site: host, loja: b.loja || host, titulo: t, preco: 0, erro: String((e as Error).message || e) }; } }));
+      const pp = precoPagina(h); return { url: u, site: host, loja: b.loja || host, titulo: t || og || '', preco: pp.preco, preco_cheio: pp.cheio || null, avista: !!pp.cheio, img }; } catch (e) { return { url: u, site: host, loja: b.loja || host, titulo: t, preco: 0, erro: String((e as Error).message || e) }; } }));
   return { itens: itens.filter(Boolean), urls: M.v.length };
 }
 

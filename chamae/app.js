@@ -7718,6 +7718,8 @@ const vgPctTxt=d=>d==null?'':(d<0?'−':'+')+Math.abs(d).toLocaleString('pt-BR',
 const vgCor=d=>d==null?'':d<=-VG_TOL?'#e5484d':d<0?'#f2b632':'#4fd18b';
 const vgPreco=a=>(+a.preco||0)+(a.frete_gratis||!a.frete?0:+a.frete||0);
 const vgPior=c=>{const A=(c.anuncios||[]).filter(a=>+a.preco>0&&!a.corrigido); if(!A.length) return null; return A.reduce((m,a)=>vgPreco(a)<vgPreco(m)?a:m)};
+/* 18/12: anúncios que vão no PDF: com preço do cliente, só os abaixo; sem preço, todos os que estão no caso */
+const vgDoPdf=c=>(c.anuncios||[]).filter(a=>!a.corrigido&&(!+c.preco_ref||(vgPct(vgPreco(a),+c.preco_ref)!=null&&vgPct(vgPreco(a),+c.preco_ref)<0)));
 const vgAbaixo=c=>(c.anuncios||[]).filter(a=>!a.corrigido&&vgPct(vgPreco(a),+c.preco_ref)!=null&&vgPct(vgPreco(a),+c.preco_ref)<=-VG_TOL);
 const vgBuscaTxt=c=>{const p=c.produto||{}; return [repName(c.rep)==='Sigma Tools'?'Sigma':repName(c.rep),p.ref||p.cod,String(p.n||'').split(/\s+/).find(w=>w.length>3)||''].filter(Boolean).join(' ')};
 const vgHoje=()=>new Date(Date.now()-3*3600e3).toISOString().slice(0,10);
@@ -7779,6 +7781,8 @@ async function vgMlItem(id){const r=await fetch('https://api.mercadolibre.com/it
   return {titulo:x.title,preco:+x.price||0,frete_gratis:!!(x.shipping&&x.shipping.free_shipping),loja,ml_seller:x.seller_id,img:x.thumbnail||''}}
 /* a loja do anúncio é cliente nosso? CNPJ exato ou nome parecido (mesma busca tolerante dos clientes) */
 async function vgNossoCli(a){const C=await clientes().catch(()=>[]); const d=String(a.cnpj||'').replace(/\D/g,''); if(d.length>=8){const c=C.find(c=>String(c.cnpj).startsWith(d.slice(0,8))); if(c) return [c]}
+  /* 18/12: loja com site cadastrado (ex.: Loja do Mecânico = lojadomecanico.com.br = Gurgelmix) */
+  try{const S=await vgSites(), h=vgHost(a.url||'').replace(/^www\./,''), ln=vgCompact(a.loja||''); const k=Object.keys(S).find(k=>S[k]&&((h&&(h===S[k]||h.endsWith('.'+S[k])))||(ln.length>=5&&vgCompact(S[k].split('.')[0])===ln))); if(k){const c=C.find(c=>String(c.cnpj).replace(/\D/g,'').startsWith(k)); if(c) return [c]}}catch(_){}
   const q=String(a.loja||'').replace(/[_.-]+/g,' ').replace(/\b(oficial|official|store|loja|ltda|me|eireli)\b/gi,' ').trim(); if(q.length<4) return [];
   return C.map(c=>[c,cliPont(c,q)]).filter(x=>x[1]>=45).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0])}
 const VG_CSS=`<style>.vg-rc{display:flex;align-items:center;gap:12px;border:1px solid var(--line,#2a3150);border-radius:12px;padding:10px 12px;margin:6px 0}.vg-rc.vg-rb{border:2px solid #e5484d}.vg-rb2{display:flex;flex-direction:column;gap:6px;flex:none}.vg-h{font-weight:800;font-size:16px;margin:10px 0 4px}.vg-hr{color:#e5484d}.vg-can{font-weight:700;font-size:13px;text-transform:uppercase;letter-spacing:.04em;opacity:.75;margin:10px 0 2px}.vg-hg{color:#2fa35f}.vg-cantag{display:inline-block;border:1px solid var(--line,#2a3150);border-radius:99px;padding:0 8px;font-size:11.5px;font-weight:700;margin-right:4px}.vg-meu{border:1px dashed var(--line,#2a3150);border-radius:10px;padding:8px 10px;font-size:14px;margin:6px 0}@media(max-width:640px){.vg-rc{flex-wrap:wrap}.vg-rb2{flex-direction:row;width:100%}.vg-rb2>*{flex:1;text-align:center}}.vgc{display:grid;gap:4px;grid-template-columns:minmax(0,1fr)}.vgc>*{min-width:0}.vgc .row{gap:6px}.vg-an{border:1px solid var(--line,#2a3150);border-radius:12px;padding:10px;margin:8px 0;display:grid;gap:6px}
@@ -8049,12 +8053,12 @@ async function vgPdf(C,fab,btn){const b0=btn?btn.textContent:''; if(btn){btn.dis
     const head=()=>{fill(NAVY); doc.rect(0,0,W,30,'F'); if(logo) doc.addImage(logo.d,'JPEG',M,3,66,24); fill(GOLD); doc.rect(0,30,W,1.2,'F'); ink([255,255,255]); fnt(true,14); doc.text('ANÚNCIOS ABAIXO DO PREÇO',W-M,13,{align:'right'});
       fnt(false,9.5); ink(GOLD); doc.text(t(fab+'  ·  '+new Date().toLocaleDateString('pt-BR')),W-M,20,{align:'right'}); y=39};
     const cabe=h=>{if(y+h>H-14){doc.addPage(); head()}};
-    head(); const nAn=C.reduce((s,c)=>s+vgAbaixo(c).length,0);
+    head(); const nAn=C.reduce((s,c)=>s+vgDoPdf(c).length,0), semRef=C.some(c=>!+c.preco_ref);
     fnt(true,15); ink(NAVY); doc.text(t(`Pedido de apoio: ${fab}`),M,y+2); fnt(false,9.5); ink(GREY);
     const intro=doc.splitTextToSize(t(`Nossos clientes que vendem ${fab} pela internet relataram anúncios do mesmo produto com preço bem abaixo do praticado, o que está tirando as vendas deles. Abaixo estão os anúncios encontrados, com link, preço, data e print. Pedimos o apoio da ${fab} para verificar e orientar a correção junto aos revendedores, conforme a política comercial da fábrica.`),CW);
     doc.text(intro,M,y+8); y+=10+intro.length*4.2;
-    [[String(C.length),'PRODUTOS'],[String(nAn),'ANÚNCIOS ABAIXO'],[String(new Set(C.flatMap(c=>vgAbaixo(c).map(a=>norm(a.loja||a.url)))).size),'LOJAS DIFERENTES']].forEach(([n,l],i)=>{const kw=(CW-6)/3, x=M+i*(kw+3); fill(SOFT); doc.roundedRect(x,y,kw,17,2,2,'F'); fill(i===1?RED:NAVY); doc.roundedRect(x,y,1.8,17,.9,.9,'F'); ink(GREY); fnt(true,6.8); doc.text(l,x+5,y+5.5); ink(NAVY); fnt(true,15); doc.text(n,x+5,y+13.5)}); y+=24;
-    for(const c of C){const p=c.produto||{}, A=(c.anuncios||[]).filter(a=>!a.corrigido&&!(vgPct(vgPreco(a),+c.preco_ref)>=0)).sort((a,b)=>vgPreco(a)-vgPreco(b)); const pim=p.img?await imgData(p.img,300):null;
+    [[String(C.length),'PRODUTOS'],[String(nAn),semRef?'ANÚNCIOS':'ANÚNCIOS ABAIXO'],[String(new Set(C.flatMap(c=>vgDoPdf(c).map(a=>norm(a.loja||a.url)))).size),'LOJAS DIFERENTES']].forEach(([n,l],i)=>{const kw=(CW-6)/3, x=M+i*(kw+3); fill(SOFT); doc.roundedRect(x,y,kw,17,2,2,'F'); fill(i===1?RED:NAVY); doc.roundedRect(x,y,1.8,17,.9,.9,'F'); ink(GREY); fnt(true,6.8); doc.text(l,x+5,y+5.5); ink(NAVY); fnt(true,15); doc.text(n,x+5,y+13.5)}); y+=24;
+    for(const c of C){const p=c.produto||{}, A=vgDoPdf(c).sort((a,b)=>vgPreco(a)-vgPreco(b)); const pim=p.img?await imgData(p.img,300):null;
       cabe(40); fill(NAVY); doc.roundedRect(M,y,CW,16,2,2,'F'); if(pim){fill([255,255,255]); doc.roundedRect(M+1.5,y+1.5,13,13,1.5,1.5,'F'); const r=Math.min(12/pim.w,12/pim.h); doc.addImage(pim.d,'JPEG',M+8-pim.w*r/2,y+8-pim.h*r/2,pim.w*r,pim.h*r)}
       const tx=M+(pim?18:4); ink([255,255,255]); fnt(true,10.5); doc.text(t(`${p.ref||p.cod||''}  ${p.n||''}`).slice(0,90),tx,y+6.5); fnt(false,8.5); ink(GOLD);
       doc.text(t(`Preço praticado pelo nosso cliente: ${c.preco_ref?brl(c.preco_ref):'não informado'}${p.ca?'  ·  CA '+p.ca:''}`),tx,y+12); y+=19;
@@ -8066,7 +8070,7 @@ async function vgPdf(C,fab,btn){const b0=btn?btn.textContent:''; if(btn){btn.dis
         fnt(false,7.5); ink(GREY); const det=[vgCusto(c,a,1).toUpperCase(),a.frete_gratis?'frete grátis':a.frete?`${brl(a.preco)} + frete ${brl(a.frete)}`:'',a.full?'Full':'',a.obs||''].filter(Boolean).join('  ·  '); if(det) doc.text(t(det).slice(0,110),M+5,y+21.5);
         if(a.url){ink([31,111,209]); fnt(false,7); const ul=doc.splitTextToSize(t(a.url),tw-2).slice(0,2); doc.textWithLink(ul[0],M+5,y+bx-2.5-(ul.length-1)*3,{url:a.url}); if(ul[1]) doc.text(ul[1],M+5,y+bx-2.5)}
         if(pr){doc.addImage(pr.d,'JPEG',M+CW-pw-3,y+3,pw,ph); doc.setDrawColor(...LINE); doc.rect(M+CW-pw-3,y+3,pw,ph)} y+=bx+3}
-      if(!A.length){fnt(false,9); ink(GREY); doc.text('Nenhum anúncio abaixo do preço do cliente neste produto (ou já foram corrigidos).',M+4,y+4); y+=8} y+=4}
+      if(!A.length){fnt(false,9); ink(GREY); doc.text(c.preco_ref?'Nenhum anúncio abaixo do preço do cliente neste produto (ou já foram corrigidos).':'Nenhum anúncio colocado neste caso.',M+4,y+4); y+=8} y+=4}
     const n=doc.getNumberOfPages(); for(let i=1;i<=n;i++){doc.setPage(i); fnt(false,7.5); ink(GREY); doc.text(t(`Chamae Representações  ·  levantamento feito em ${new Date().toLocaleDateString('pt-BR')}  ·  página ${i} de ${n}`),W/2,H-7,{align:'center'})}
     doc.save(`Anuncios_abaixo_${t(fab).replace(/\s+/g,'_')}_${vgHoje()}.pdf`); toast('PDF salvo'); return true}
   catch(e){toast('Não consegui gerar o PDF: '+e.message); return false} finally{if(btn){btn.disabled=false; btn.textContent=b0}}}

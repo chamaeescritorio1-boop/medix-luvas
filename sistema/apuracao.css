@@ -1,0 +1,43 @@
+/* Apuração geral 18/12/2026 — ajustes de tela (só CSS, carregado por último). Desfazer = tirar o <link> do index.html. */
+
+/* janela própria (confirma/pergunta/aviso) no lugar das do navegador */
+.jn-ov{align-items:center;padding:16px}
+.jn{border-radius:18px;gap:14px}
+.jn-msg{white-space:pre-wrap;font-size:16px;line-height:1.45}
+.jn input{width:100%}
+
+/* lembrete "Hoje · Retorno" recolhe para uma bolinha */
+#lembretes .lemb-pill{display:none;justify-self:end;border:2px solid var(--accent);background:var(--surface);color:var(--ink);border-radius:999px;padding:8px 14px;font:inherit;font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,.3);cursor:pointer}
+#lembretes.min .lemb{display:none}
+#lembretes.min .lemb-pill{display:inline-flex}
+#lembretes.min{width:auto!important;left:auto}
+
+/* letras pequenas demais (EAN, NCM, IPI, situação, datas) sobem para 12 px */
+.tag{font-size:12px}
+.ptab small{font-size:12px}
+.pc .d{font-size:13.5px}
+
+@media(max-width:600px){
+  header h1 small{display:none}
+
+  /* Início: números do dia e ações primeiro, fábricas compactas em 3 colunas depois */
+  #main:has(> .ini-kpi){display:flex;flex-direction:column}
+  #main:has(> .ini-kpi) > *{min-width:0}
+  #main > .ini-top{order:-3}
+  #main > .ini-kpi{order:-2;margin-top:0}
+  #main > .ini-faz{order:-1;margin-bottom:14px}
+  .reps-c{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important}
+  .reps-c .rep{min-height:0!important;padding:8px 8px!important;gap:2px!important;border-radius:12px!important}
+  .reps-c .rep b{font-size:13.5px!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .reps-c .rep small{display:none}
+  .reps-c .rep .row{gap:6px!important;min-width:0;overflow:hidden}
+  .reps-c .rep{min-width:0;overflow:hidden}
+
+  /* fileiras de botões que viravam 2 telas: uma linha só, desliza para o lado */
+  .row:has(> .chip[data-pr]), #pfg, .row:has(> #cnovo), .row:has(> [data-ina]){flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:2px}
+  .row:has(> .chip[data-pr])::-webkit-scrollbar, #pfg::-webkit-scrollbar, .row:has(> #cnovo)::-webkit-scrollbar, .row:has(> [data-ina])::-webkit-scrollbar{display:none}
+  .row:has(> .chip[data-pr]) > *, #pfg > *, .row:has(> #cnovo) > *, .row:has(> [data-ina]) > *{flex:none;white-space:nowrap}
+
+  /* Pedidos: nome do cliente na largura toda */
+  .ptab .pr{grid-template-areas:"cli cli" "rep val" "num st" "ven ven"!important}
+}

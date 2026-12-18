@@ -4,3 +4,6 @@ drop function if exists public.posvenda_garantir(text,text);
 drop function if exists public.posvenda_fila(int);
 drop function if exists public.posvenda_nf(text,text,date);
 drop table if exists public.posvenda;
+drop function if exists public.posvenda_cas(int);
+drop function if exists public.posvenda_recompra();
+drop table if exists public.recompra_avisos;

@@ -335,7 +335,7 @@ function badge(){const n=Object.values(Q()).reduce((s,o)=>s+o.itens.length,0); c
 
 /* ---------- navegação ---------- */
 let route='home', ctx={};
-function go(r,c){if(r!==route) limparFiltros(route); route=r; ctx=c||{}; LS('route',r==='rep'?'home':r); navMarca(); window.scrollTo(0,0); const mm=$('#main'); mm.onclick=mm.onchange=mm.oninput=null; ({home,rep:repView,orc,admin,ped,rel,aj:ajustes,busca,cli:clientesView,reps:admReps,prod:prodView,tar:tarefasView,mais,equipe:equipeView,trans:paraTransmitir,metas:metasView,fin:finView,tec:tecView,estr:estrategiaView,ajuda:ajudaView,limites:limitesView,quem:quemComprouView,prosp:prospView,sellout:selloutView,rebate:rebateView,vigia:vigiaView,pend:pendView}[r]||home)()}
+function go(r,c){if(r!==route) limparFiltros(route); route=r; ctx=c||{}; LS('route',r==='rep'?'home':r); navMarca(); window.scrollTo(0,0); const mm=$('#main'); mm.onclick=mm.onchange=mm.oninput=null; ({home,rep:repView,orc,admin,ped,rel,aj:ajustes,busca,cli:clientesView,reps:admReps,prod:prodView,tar:tarefasView,mais,equipe:equipeView,trans:paraTransmitir,metas:metasView,fin:finView,tec:tecView,estr:estrategiaView,ajuda:ajudaView,limites:limitesView,quem:quemComprouView,prosp:prospView,sellout:selloutView,rebate:rebateView,vigia:vigiaView,pend:pendView,posv:posvendaView}[r]||home)()}
 $('#homeLnk').onclick=e=>{e.preventDefault(); go('home')}; {const ab=$('#ajudaBtn'); if(ab) ab.onclick=ajudaDaTela} $('#homeBtn').onclick=()=>go('home'); $('#srchBtn').onclick=()=>go('busca');
 $('#nav').onclick=e=>{const b=e.target.closest('[data-go]'); if(b) go(b.dataset.go)};
 
@@ -394,13 +394,13 @@ async function home(){const m=$('#main'); m.innerHTML='<p class="hint">Carregand
     <button class="kpi" data-go2="tar"><small>✔️ Tarefas para hoje</small><b id="kTar">…</b><span class="hint">retornos, visitas e ligações</span></button>
     <button class="kpi" data-kop><small>🤖 Oportunidades hoje</small><b id="kOp">…</b><span class="hint" id="kOpT">&nbsp;</span></button></div>
    <div class="faz ini-faz" id="faz"><button class="faz-b" data-go2="orc" data-orcnovo><span class="faz-i">＋</span><span><b>Novo orçamento</b></span></button><button class="faz-b" data-go2="cli" data-cm="cart"><span class="faz-i">📞</span><span><b>Bater carteira</b></span></button><button class="faz-b" data-go2="tar"><span class="faz-i">✔️</span><span><b>Tarefas <span class="badge" id="tnHome" hidden>0</span></b></span></button><button class="faz-b" data-go2="estr"><span class="faz-i">📧</span><span><b>E-mails do dia</b></span></button></div>
-   <div class="ini-av" id="iniAv"><div id="b2bHome"></div><div id="cexcHome"></div><div id="limHome"></div><div class="card grid" id="soSg" hidden style="border-left:5px solid #16a34a"></div><div id="dupHome"></div><div id="cicHome"></div><div id="rebHome"></div><div id="robHome"></div></div>
+   <div class="ini-av" id="iniAv"><div id="pvHome"></div><div id="b2bHome"></div><div id="cexcHome"></div><div id="limHome"></div><div class="card grid" id="soSg" hidden style="border-left:5px solid #16a34a"></div><div id="dupHome"></div><div id="cicHome"></div><div id="rebHome"></div><div id="robHome"></div></div>
    <div id="agHoje"></div>
    <p class="hint ini-rel">📊 Minha semana${ehGestor()?', resumo da equipe':''} e painéis ficam em <a href="#" data-go2="rel" data-relr="semana">Relatórios ›</a></p>`;
   m.onclick=e=>{if(e.target.closest('[data-solar]')){abrirSolar(); return} const b=e.target.closest('[data-rep]'); if(b){const id=b.dataset.rep; if(EXTERNAL[id]&&!CONV_PASTA) abrirApp(id); else go('rep',{rep:id}); return}
     if(e.target.closest('[data-kop]')){const a=$('#agHoje'); if(a) a.scrollIntoView({behavior:'smooth',block:'start'}); return}
     const a=e.target.closest('[data-go2]'); if(a){e.preventDefault(); if(a.dataset.relr){const s=L('relS')||{r:'painel',anos:2,rep:''}; s.r=a.dataset.relr; LS('relS',s)} go(a.dataset.go2,a.dataset.orcnovo!=null?{ot:'novo'}:a.dataset.cm?{cm:a.dataset.cm}:undefined)}};
-  contaTarefas().then(()=>{const t=$('#tnHome'), k=$('#kTar'); if(k) k.textContent=t&&!t.hidden?t.textContent:'0'}); preencherSolar(); b2bAviso(); soAvisoSigma($('#soSg')); rebAviso($('#rebHome')); robAviso(); cicAviso(); if(ehGestor()) limAviso(); if(ehGestor()) dupAviso(); if(ehGestor()) cexcLista(true).then(()=>{const n=cexcPend().length, el=$('#cexcHome'); if(n&&el&&el.isConnected){el.innerHTML=`<button class="card" id="cexcGo" style="display:block;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer;border-left:5px solid var(--bad)">🗑 <b>${n} pedido${n>1?'s':''} de exclusão de cliente</b> <span class="hint">· veja o motivo e decida se exclui ›</span></button>`; $('#cexcGo').onclick=e=>{e.stopPropagation(); cexcPainel()}}}); agHoje($('#agHoje')); iniMeta()}
+  contaTarefas().then(()=>{const t=$('#tnHome'), k=$('#kTar'); if(k) k.textContent=t&&!t.hidden?t.textContent:'0'}); preencherSolar(); b2bAviso(); pvAviso(); soAvisoSigma($('#soSg')); rebAviso($('#rebHome')); robAviso(); cicAviso(); if(ehGestor()) limAviso(); if(ehGestor()) dupAviso(); if(ehGestor()) cexcLista(true).then(()=>{const n=cexcPend().length, el=$('#cexcHome'); if(n&&el&&el.isConnected){el.innerHTML=`<button class="card" id="cexcGo" style="display:block;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer;border-left:5px solid var(--bad)">🗑 <b>${n} pedido${n>1?'s':''} de exclusão de cliente</b> <span class="hint">· veja o motivo e decida se exclui ›</span></button>`; $('#cexcGo').onclick=e=>{e.stopPropagation(); cexcPainel()}}}); agHoje($('#agHoje')); iniMeta()}
 /* número da meta no topo do Início (mesma conta do "Ritmo da meta" dos agentes) */
 async function iniMeta(){const el=$('#kMeta'); if(!el) return; try{const hj=new Date(), ges=ehGestor(), so=!ges||L('agSo')!==false, eu=meuVend(), mine=v=>!so||!eu||norm(v||'').startsWith(eu);
   const [P,M]=await Promise.all([agPedidos(),metasDoMes(hj.getFullYear(),hj.getMonth()).then(m=>m||[])]); const MT=agMeta(M,P,mine,so,eu); if(!el.isConnected) return;
@@ -5224,7 +5224,7 @@ function cartContinuarHtml(JA,L2,est){const M=JA.meus; if(!M.length) return ''; 
     <details><summary class="hint" style="cursor:pointer">📜 Histórico das últimas batidas</summary><div class="hint" style="font-size:13px;line-height:1.7">${hist}</div></details></div>`}
 
 /* ================= Mais ================= */
-function mais(){const m=$('#main'); const dia=[['estr','📧','E-mails do dia (reativação de clientes)'],['tec','🔎','Busca técnica (colar pedido do cliente)'],['prosp','🎯','Prospecção (empresas que ainda não são clientes)'],['quem','👥','Quem já comprou um produto (por região)'],['sellout','📈','Sell-out da Palácio (estoque e sugestão de compra)'],...(VIGIA_ON?[['vigia','🏷️','Vigia de preços (anúncios mais baratos)']]:[]),['rebate','🎯','Rebate (Palácio × Marcon: metas e pagamentos)'],['portal','👀','Portal do cliente (ver como o cliente vê)'],['trans','🚚','Para transmitir na fábrica'],['rel','📊','Relatórios e painel do mês'],['metas','🏁','Metas do mês'],['ajuda','❓','Ajuda e tutoriais'],['aj','⚙️','Meus dados e ajustes']];
+function mais(){const m=$('#main'); const dia=[['estr','📧','E-mails do dia (reativação de clientes)'],['tec','🔎','Busca técnica (colar pedido do cliente)'],['prosp','🎯','Prospecção (empresas que ainda não são clientes)'],['quem','👥','Quem já comprou um produto (por região)'],['sellout','📈','Sell-out da Palácio (estoque e sugestão de compra)'],...(VIGIA_ON?[['vigia','🏷️','Vigia de preços (anúncios mais baratos)']]:[]),['rebate','🎯','Rebate (Palácio × Marcon: metas e pagamentos)'],['portal','👀','Portal do cliente (ver como o cliente vê)'],['posv','📦','Pós-venda (avisos do pedido ao cliente)'],['trans','🚚','Para transmitir na fábrica'],['rel','📊','Relatórios e painel do mês'],['metas','🏁','Metas do mês'],['ajuda','❓','Ajuda e tutoriais'],['aj','⚙️','Meus dados e ajustes']];
   const adm=[['reps','🏭','Representadas'],...(FIN_ON()?[['fin','💰','Financeiro']]:[]),...(ehGestor()?[['admin','📥','Tabelas de preço e produtos'],['equipe','👥','Equipe e acessos'],['limites','📊','Limites grátis (Supabase e GitHub)'],['pend','🧩','Pendências do catálogo (sem foto ou sem preço)']]:[])];
   const grade=it=>`<div class="reps" style="margin-top:10px">${it.map(([r,i,l])=>`<button class="rep" data-gm="${r}" style="min-height:90px"><b style="font-size:26px">${i}</b><small style="color:var(--ink);font-size:14px">${l}</small></button>`).join('')}</div>`;
   m.innerHTML=`<div class="row" style="justify-content:space-between"><div class="sec" style="margin:0">Mais</div><button class="chip" data-navedit>✏️ Escolher atalhos da barra</button></div>
@@ -5454,6 +5454,102 @@ async function condCliente(cnpj){const box=$('#ctpbox'); if(!box) return; if(!cn
 /* ================= Portal B2B: liberar acesso, tabelas e prazos por cliente ================= */
 /* 01/12/2026 (Fase 1 do portal): cartão no topo do Início com os pedidos que clientes mandaram pelo portal e ainda esperam conferência.
    Vendedor vê os da carteira dele (user_id = vendedor do cliente, gravado pelo banco em portal_enviar); gestor vê todos. Toque abre o pedido. */
+/*POSVENDA-INICIO*/
+/* 18/12/2026 Pós-venda (plano "Diferenciar a Chamae no contato"): avisos do pedido ao cliente sem custo — e-mail pela caixa do vendedor
+   + WhatsApp com 1 clique do número que o cliente já conhece + página pública /medix-luvas/pedido/?t=TOKEN ("chegou tudo certo?" e nota 0–10).
+   Banco: fontes/posvenda/1_criar_posvenda.sql (tabela posvenda + rpc posvenda_fila/garantir/ver/responder). */
+const PV_URL=location.origin+'/medix-luvas/pedido/?t=';
+const PV_INICIO='2026-12-14';      /* só pedidos transmitidos a partir daqui entram na fila (não dispara para pedidos antigos) */
+const PV_DIAS_ENTREGA=5, PV_DIAS_NPS=30;
+const PV_ET={transmitido:'📤 Enviado à fábrica',faturado:'🧾 Faturado',entrega:'📦 Chegou tudo certo?',nps:'⭐ Nota de 0 a 10'};
+const PV_ORD=['transmitido','faturado','entrega','nps'];
+const PV_RESP={ok:'✅ Chegou tudo certo',faltou:'📦 Faltou item',avaria:'⚠️ Avaria',errado:'🔁 Item/tamanho errado',outro:'💬 Outro problema'};
+let PV_CACHE=null, PV_T=0;
+const pvAdd=(iso,n)=>{const d=new Date(String(iso).slice(0,10)+'T12:00:00'); d.setDate(d.getDate()+n); return d.toLocaleDateString('sv-SE')};
+const pvDt=s=>{const m=String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})/); return m?`${m[3]}/${m[2]}`:''};
+const pvNum=n=>String(n||'').replace(/^\d{4}-0*/,'');
+const pvFat=r=>(r.nf&&r.nf.emissao)||r.data_fat||null;
+const pvPrev=r=>(r.pv&&r.pv.previsao)||r.programado||(r.lead?pvAdd(r.te,+r.lead):null);
+const pvContato=r=>{const p=r.pessoa||{}, c=r.cli||{}; return {nome:p.nome||'',tel:String(p.tel||c.tel||'').replace(/\D/g,''),email:(p.email||c.email||'').trim()}};
+const pvVend=r=>(r.pv&&r.pv.vendedor_nome)||(r.vend?r.vend.charAt(0)+r.vend.slice(1).toLowerCase():'')||meuNome();
+const pvMeu=r=>norm(r.vend||'')===norm(String(meuNome()||'').split(/\s+/)[0]);
+const pvVeTudo=()=>ehGestor()||ehAssist(meuNome());
+async function pvCarregar(force){if(!force&&PV_CACHE&&Date.now()-PV_T<60000) return PV_CACHE; PV_CACHE=await api('rpc/posvenda_fila',{method:'POST',body:JSON.stringify({p_dias:60})})||[]; PV_T=Date.now(); return PV_CACHE}
+/* próximo aviso devido de um pedido (um por vez; marcar um marca os anteriores como "junto") */
+function pvProximo(r){if(String(r.te||'').slice(0,10)<PV_INICIO) return null; const av=(r.pv&&r.pv.avisos)||{}, h=hojeISO(), fat=pvFat(r), base=fat||(r.lead?pvAdd(r.te,+r.lead):null), pv=r.pv||{};
+  if(base&&pvAdd(base,PV_DIAS_ENTREGA)<=h&&!av.entrega&&!pv.resposta) return 'entrega';
+  if(fat&&!av.faturado) return 'faturado';
+  if(!av.transmitido&&!av.faturado) return 'transmitido';
+  if(base&&pvAdd(base,PV_DIAS_NPS)<=h&&!av.nps&&pv.nps==null&&(!pv.resposta||pv.resposta==='ok')) return 'nps';
+  return null}
+function pvTexto(r,et,tok){const ct=pvContato(r), n=(ct.nome.split(/\s+/)[0])||'', oi=`Olá${n?', '+n:''}!`, ped=`seu pedido ${repName(r.rep)} nº ${pvNum(r.num)}`, link=PV_URL+tok, fat=pvFat(r), prev=pvPrev(r), ass=`\n\n${pvVend(r)} · Grupo Chamae`;
+  if(et==='transmitido') return `${oi} ${ped.charAt(0).toUpperCase()+ped.slice(1)} foi enviado para a fábrica${r.num_fabrica?' (nº '+r.num_fabrica+')':''}.${prev?' Previsão de faturamento: '+pvDt(prev)+'.':''}\nVocê pode acompanhar por aqui:\n${link}${ass}`;
+  if(et==='faturado') return `${oi} ${ped.charAt(0).toUpperCase()+ped.slice(1)} foi faturado${r.nf&&r.nf.numero?': NF '+r.nf.numero:''}${fat?' de '+pvDt(fat):''}${r.nf&&r.nf.transp?', transportadora '+r.nf.transp:''}.\nQuando chegar, é só tocar no link e dizer se veio tudo certo:\n${link}${ass}`;
+  if(et==='entrega') return `${oi} ${ped.charAt(0).toUpperCase()+ped.slice(1)} já deve ter chegado. Chegou tudo certo? Um toque e pronto:\n${link}&q=entrega${ass}`;
+  return `${oi} Obrigado por comprar com a Chamae. De 0 a 10, quanto você indicaria a gente para um colega? Leva 5 segundos:\n${link}&q=nps${ass}`}
+const pvAssunto=(r,et)=>({transmitido:'📤 Pedido enviado à fábrica',faturado:'🧾 Pedido faturado',entrega:'📦 Chegou tudo certo?',nps:'⭐ Sua opinião sobre a Chamae'}[et])+` · ${repName(r.rep)} nº ${pvNum(r.num)}`;
+async function pvGarantir(r){if(r.pv&&r.pv.token) return r.pv; const v=await api('rpc/posvenda_garantir',{method:'POST',body:JSON.stringify({p_orc:r.id,p_comprador:pvContato(r).nome||null})}); r.pv=v; return v}
+async function pvMarcar(r,et,canal){const v=await pvGarantir(r); const av={...(v.avisos||{})}, em=new Date().toISOString(), por=meuNome(); const i=PV_ORD.indexOf(et);
+  PV_ORD.slice(0,i).forEach(k=>{if(k!=='nps'&&!av[k]) av[k]={em,por,canal:'junto'}}); av[et]={em,por,canal};
+  await api(`posvenda?id=eq.${v.id}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({avisos:av})}); r.pv={...v,avisos:av}}
+async function pvMail(r,et,tok){const ct=pvContato(r); if(!ct.email) throw new Error('sem e-mail'); const texto=pvTexto(r,et,tok); const tk=await token();
+  const x=await fetch(SB+'/functions/v1/enviar-email',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+tk,'Content-Type':'application/json'},body:JSON.stringify({para:[ct.email],cc:[],assunto:pvAssunto(r,et),texto,ref:{tipo:'posvenda',id:r.id,cnpj:r.cnpj},...await emAssHtml(texto)})});
+  const j=await x.json().catch(()=>({})); if(!x.ok) throw new Error(j.erro||('HTTP '+x.status)); return j}
+function pvErroBanco(e){return /posvenda/.test(String(e&&e.message||e))?'O pós-venda ainda não foi ativado no banco (falta rodar fontes/posvenda/1_criar_posvenda.sql).':String(e&&e.message||e)}
+/* cartão no Início */
+async function pvAviso(){const el=$('#pvHome'); if(!el) return; let R=[]; try{R=await pvCarregar()}catch(e){el.innerHTML=''; return} if(!pvVeTudo()) R=R.filter(pvMeu);
+  const n=R.filter(pvProximo).length, prob=R.filter(r=>r.pv&&r.pv.resposta&&r.pv.resposta!=='ok'&&!r.pv.resolvido_em).length;
+  if(!el.isConnected) return; if(!n&&!prob){el.innerHTML=''; return}
+  el.innerHTML=`<button class="card" data-pvgo style="display:block;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer;border-left:5px solid ${prob?'var(--bad)':'#16a34a'}">📦 <b>Pós-venda:</b> ${n?`${n} aviso${n>1?'s':''} de pedido para mandar aos clientes`:''}${n&&prob?' · ':''}${prob?`<b class="bad">${prob} problema${prob>1?'s':''} na entrega</b>`:''} <span class="hint">› abrir</span></button>`;
+  el.onclick=e=>{if(e.target.closest('[data-pvgo]')){e.stopPropagation(); go('posv')}}}
+/* tela Mais › Pós-venda */
+async function posvendaView(){const m=$('#main'); const aba=(ctx&&ctx.aba)||L('pvAba')||'fila'; let so=L('pvSo'); if(so==null) so=!pvVeTudo();
+  m.innerHTML=`<div class="sec">📦 Pós-venda</div><div class="hint">Avisos do pedido para o cliente: enviado à fábrica, faturado, "chegou tudo certo?" e nota de 0 a 10. O e-mail sai da sua caixa; o WhatsApp abre no seu número já com a mensagem pronta. Cada aviso leva o link de acompanhamento do pedido.</div><div class="card"><span class="hint">Carregando…</span></div>`;
+  let R=[]; try{R=await pvCarregar(true)}catch(e){m.querySelector('.card').innerHTML=`<b class="bad">${esc(pvErroBanco(e))}</b>`; return}
+  const V=so?R.filter(pvMeu):R, F=V.map(r=>({r,et:pvProximo(r)})).filter(x=>x.et), RS=V.filter(r=>r.pv&&(r.pv.resposta||r.pv.nps!=null)).sort((a,b)=>String((b.pv.respondido_em||b.pv.nps_em||'')).localeCompare(a.pv.respondido_em||a.pv.nps_em||''));
+  const probA=RS.filter(r=>r.pv.resposta&&r.pv.resposta!=='ok'&&!r.pv.resolvido_em).length;
+  const desde=V.filter(r=>String(r.te).slice(0,10)>=PV_INICIO), avisados=desde.filter(r=>r.pv&&Object.keys(r.pv.avisos||{}).length).length, notas=V.filter(r=>r.pv&&r.pv.nps!=null).map(r=>r.pv.nps), media=notas.length?(notas.reduce((s,x)=>s+x,0)/notas.length):null;
+  const comEmail=F.filter(x=>pvContato(x.r).email).length;
+  const tab=(k,t)=>`<button class="chip${aba===k?' on':''}" data-pvab="${k}">${t}</button>`;
+  const linha=({r,et})=>{const ct=pvContato(r), fat=pvFat(r); return `<div class="card grid" style="gap:6px" data-pvr="${esc(r.id)}"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><span>${repIcon(r.rep,18)} <b>${esc((r.cli&&r.cli.fantasia)||r.cliente||'')}</b> · ${esc(repName(r.rep))} nº ${esc(pvNum(r.num))}</span>${et?`<b>${PV_ET[et]}</b>`:''}</div>
+    <div class="hint">Transmitido ${pvDt(r.te)}${r.num_fabrica?' · nº fábrica '+esc(r.num_fabrica):''}${fat?' · faturado '+pvDt(fat)+(r.nf&&r.nf.numero?' NF '+esc(r.nf.numero):'')+(r.nf&&r.nf.fila?' (NF achada pelo cliente, conferir)':''):pvPrev(r)?' · previsão '+pvDt(pvPrev(r)):''} · ${esc(pvVend(r))}</div>
+    <div class="hint">${ct.nome||ct.tel||ct.email?`👤 ${esc(ct.nome||'Contato')}${ct.tel?' · 📱 '+esc(ct.tel):''}${ct.email?' · ✉️ '+esc(ct.email):''}`:'<b class="bad">Sem contato cadastrado</b> (cadastre em Clientes › Contatos)'}</div>
+    ${et?`<div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm" data-pva="wa">📲 WhatsApp</button><button class="btn sm ghost" data-pva="mail"${ct.email?'':' disabled'}>✉️ E-mail</button><button class="btn sm ghost" data-pva="feito">✓ Já avisei</button><button class="btn sm ghost" data-pva="pular">⏭ Pular</button><button class="chip" data-pva="ver">👀</button></div>`:`<div class="row" style="gap:6px;flex-wrap:wrap"><button class="chip" data-pva="copiar">🔗 Copiar link</button><button class="chip" data-pva="ver">👀 Ver como o cliente</button>${PV_ORD.map(k=>`<span class="hint">${(r.pv&&r.pv.avisos&&r.pv.avisos[k])?'✓':'·'} ${PV_ET[k]}</span>`).join('')}</div>`}</div>`};
+  const resp=r=>{const p=r.pv, prob=p.resposta&&p.resposta!=='ok'; return `<div class="card grid" style="gap:6px;${prob&&!p.resolvido_em?'border-left:5px solid var(--bad)':''}" data-pvr="${esc(r.id)}"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><span>${repIcon(r.rep,18)} <b>${esc(r.cliente||'')}</b> · ${esc(repName(r.rep))} nº ${esc(pvNum(r.num))}</span><span>${p.resposta?`<b>${PV_RESP[p.resposta]||esc(p.resposta)}</b>`:''}${p.nps!=null?` · nota <b>${p.nps}</b>`:''}</span></div>
+    ${(p.detalhe&&p.detalhe.texto)||p.nps_txt?`<div>“${esc((p.detalhe&&p.detalhe.texto)||p.nps_txt)}”</div>`:''}<div class="hint">${p.respondido_em?new Date(p.respondido_em).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):''}${p.comprador?' · '+esc(p.comprador):''} · ${esc(pvVend(r))}${p.resolvido_em&&prob?' · ✓ resolvido por '+esc(p.resolvido_por||''):''}</div>
+    <div class="row" style="gap:6px">${prob&&!p.resolvido_em?'<button class="btn sm" data-pva="resolver">✓ Resolvido</button>':''}<button class="chip" data-pva="pedido">Abrir pedido</button></div></div>`};
+  const corpo=aba==='fila'?(F.length?`${comEmail>1?`<button class="btn ghost" data-pvlote style="width:100%;justify-content:center">✉️ Enviar por e-mail os ${comEmail} que têm e-mail (sai da sua caixa)</button>`:''}${F.map(linha).join('')}`:'<div class="card"><span class="hint">Nenhum aviso para mandar agora. 🎉</span></div>')
+    :aba==='resp'?(RS.length?RS.map(resp).join(''):'<div class="card"><span class="hint">Nenhuma resposta ainda. As respostas dos clientes aparecem aqui.</span></div>')
+    :(V.length?V.map(r=>linha({r,et:null})).join(''):'<div class="card"><span class="hint">Nenhum pedido transmitido nos últimos 60 dias.</span></div>');
+  m.innerHTML=`<div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px"><div class="sec" style="margin:0">📦 Pós-venda</div>${pvVeTudo()?`<div class="row" style="gap:6px"><button class="chip${so?' on':''}" data-pvso="1">Só os meus</button><button class="chip${!so?' on':''}" data-pvso="0">Todos</button></div>`:''}</div>
+   <div class="hint" style="margin:6px 0 10px">O e-mail sai da sua caixa; o WhatsApp abre no seu número com a mensagem pronta. Cada aviso leva o link de acompanhamento do pedido, onde o cliente responde se chegou tudo certo.</div>
+   <div class="ftopo"><div><small>Pedidos avisados desde ${pvDt(PV_INICIO)}</small><b>${desde.length?Math.round(avisados*100/desde.length)+'%':'—'}</b></div><div><small>Problemas em aberto</small><b${probA?' class="bad"':''}>${probA}</b></div><div><small>Nota média (0–10)</small><b>${media==null?'—':media.toLocaleString('pt-BR',{maximumFractionDigits:1})}</b></div></div>
+   <div class="row" style="gap:6px;margin:10px 0;flex-wrap:wrap">${tab('fila',`Para enviar (${F.length})`)}${tab('resp',`Respostas (${RS.length})${probA?' 🚨':''}`)}${tab('todos',`Todos os pedidos (${V.length})`)}</div><div class="grid" id="pvL">${corpo}</div>`;
+  const acha=id=>R.find(x=>x.id===id);
+  m.onclick=async e=>{const t=e.target;
+    const ab=t.closest('[data-pvab]'); if(ab){LS('pvAba',ab.dataset.pvab); ctx={...ctx,aba:ab.dataset.pvab}; return posvendaView()}
+    const sb=t.closest('[data-pvso]'); if(sb){LS('pvSo',sb.dataset.pvso==='1'); return posvendaView()}
+    if(t.closest('[data-pvlote]')){const b=t.closest('[data-pvlote]'); const Lx=F.filter(x=>pvContato(x.r).email); if(!confirm(`Enviar ${Lx.length} e-mails de pós-venda da sua caixa agora?`)) return; b.disabled=true; let ok=0, er=0;
+      for(const x of Lx){b.textContent=`Enviando ${ok+er+1} de ${Lx.length}…`; try{const v=await pvGarantir(x.r); await pvMail(x.r,x.et,v.token); await pvMarcar(x.r,x.et,'mail'); ok++}catch(err){er++; if(/caixa|digitação|não existe/i.test(err.message)){toast(err.message); break}}}
+      toast(`✓ ${ok} e-mail${ok!==1?'s':''} enviado${ok!==1?'s':''}${er?` · ${er} com erro`:''}`); PV_CACHE=null; return posvendaView()}
+    const a=t.closest('[data-pva]'); if(!a) return; const card=a.closest('[data-pvr]'); const r=card&&acha(card.dataset.pvr); if(!r) return; const et=pvProximo(r), k=a.dataset.pva;
+    if(k==='pedido') return detOrc(r.id);
+    let w=null; if(k==='wa'||k==='ver') w=window.open('','_blank');
+    a.disabled=true;
+    try{const v=await pvGarantir(r);
+      if(k==='ver'){if(w) w.location.href=PV_URL+v.token; a.disabled=false; return}
+      if(k==='copiar'){await navigator.clipboard.writeText(PV_URL+v.token); toast('Link do pedido copiado'); a.disabled=false; return}
+      if(k==='resolver'){await api(`posvenda?id=eq.${v.id}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({resolvido_em:new Date().toISOString(),resolvido_por:meuNome()})}); PV_CACHE=null; toast('Marcado como resolvido'); return posvendaView()}
+      if(!et){a.disabled=false; return}
+      if(k==='wa'){let tel=pvContato(r).tel; if(tel&&tel.length<=11) tel='55'+tel; const u=`https://wa.me/${tel}?text=${encodeURIComponent(pvTexto(r,et,v.token))}`; if(w) w.location.href=u; else location.href=u; await pvMarcar(r,et,'wa'); toast('✓ Marcado como avisado pelo WhatsApp')}
+      else if(k==='mail'){const ct=pvContato(r); const okm=await enviarEmailPv(r,et,v.token,ct); if(!okm){a.disabled=false; return} await pvMarcar(r,et,'mail')}
+      else if(k==='feito'){await pvMarcar(r,et,'manual'); toast('✓ Marcado como avisado')}
+      else if(k==='pular'){await pvMarcar(r,et,'pulado'); toast('Aviso pulado')}
+      PV_CACHE=null; posvendaView()}catch(err){if(w) w.close(); a.disabled=false; toast(pvErroBanco(err))}}}
+/* e-mail com a janela de sempre (deixa conferir destinatário e texto), sem anexo */
+async function enviarEmailPv(r,et,tok){setTimeout(()=>{const x=document.querySelector('#ema'); if(x){x.checked=false; const l=x.closest('label'); if(l) l.style.display='none'}},300);
+  return enviarEmail({cnpj:r.cnpj,cliente:r.cliente,assunto:pvAssunto(r,et),texto:pvTexto(r,et,tok),gerarPDF:null,ref:{tipo:'posvenda',id:r.id,cnpj:r.cnpj}})}
+/*POSVENDA-FIM*/
 async function b2bAviso(){const el=$('#b2bHome'); if(!el) return; let O=[]; try{O=await api(`orcamentos?select=id,app,cliente,total,itens,criado_em,user_id&status=eq.aguardando_aprovacao&dados->>origem=eq.b2b&order=criado_em.desc&limit=30`)}catch(e){return}
   if(!ehGestor()) O=O.filter(o=>o.user_id===sess.uid); if(!el.isConnected||!O.length){el.innerHTML=''; return}
   el.innerHTML=`<div class="card grid" style="border-left:5px solid var(--gold,#f2b632);gap:6px"><b>🛒 ${O.length} pedido${O.length>1?'s':''} do portal esperando você conferir</b>${O.slice(0,5).map(o=>`<button class="chip" data-b2bo="${esc(o.id)}" style="text-align:left;justify-content:space-between;display:flex;gap:8px;width:100%"><span>${repIcon(o.app,18)} ${esc(o.cliente||'')} · ${esc(repName(o.app))} · ${o.itens} itens · ${new Date(o.criado_em).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}</span><b>${brl(o.total)}</b></button>`).join('')}${O.length>5?`<span class="hint">e mais ${O.length-5} em Pedidos</span>`:''}</div>`;

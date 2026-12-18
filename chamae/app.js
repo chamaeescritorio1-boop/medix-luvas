@@ -5474,6 +5474,16 @@ const pvContato=r=>{const p=r.pessoa||{}, c=r.cli||{}; return {nome:p.nome||'',t
 const pvVend=r=>(r.pv&&r.pv.vendedor_nome)||(r.vend?r.vend.charAt(0)+r.vend.slice(1).toLowerCase():'')||meuNome();
 const pvMeu=r=>norm(r.vend||'')===norm(String(meuNome()||'').split(/\s+/)[0]);
 const pvVeTudo=()=>ehGestor()||ehAssist(meuNome());
+let PV_RC=null, PV_RCT=0, PV_CAS=null, PV_VAL=null;
+async function pvRecompra(force){if(!force&&PV_RC&&Date.now()-PV_RCT<120000) return PV_RC; PV_RC=await api('rpc/posvenda_recompra',{method:'POST',body:'{}'})||[]; PV_RCT=Date.now(); return PV_RC}
+const pvRcDevido=r=>!r.aviso;
+/* CAs vencendo: CAs dos itens que os clientes compraram (rpc posvenda_cas) × validade do MTE (/conversor-ca/ca_validade.json, atualizado toda semana) */
+async function pvCasVencendo(){if(!PV_CAS) PV_CAS=await api('rpc/posvenda_cas',{method:'POST',body:JSON.stringify({p_meses:24})})||[];
+  if(!PV_VAL){const r=await fetch(location.origin+'/conversor-ca/ca_validade.json',{cache:'default'}); PV_VAL=r.ok?await r.json():{}}
+  const h=hojeISO(), lim=pvAdd(h,90), ini=pvAdd(h,-180);
+  return PV_CAS.map(c=>{const v=PV_VAL[String(c.ca)]; if(!v) return null; const [dv,st]=v.split('|'); const m=dv.match(/^(\d{2})\/(\d{2})\/(\d{4})$/); if(!m) return null; const iso=`${m[3]}-${m[2]}-${m[1]}`; return {...c,validade:iso,venc:iso<h}}).filter(c=>c&&c.validade<=lim&&c.validade>=ini).sort((a,b)=>a.validade.localeCompare(b.validade))}
+const pvCaFeito=(ca,cnpj)=>!!(L('pvCaAv')||{})[ca+'|'+cnpj];
+async function pvRegistrar(cnpj,rep,texto){try{await api('contatos',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({user_id:sess.uid,cnpj,representada:rep||null,tipo:'whatsapp',texto:texto.slice(0,1500),usuario_nome:meuNome()})})}catch(e){}}
 async function pvCarregar(force){if(!force&&PV_CACHE&&Date.now()-PV_T<60000) return PV_CACHE; PV_CACHE=await api('rpc/posvenda_fila',{method:'POST',body:JSON.stringify({p_dias:60})})||[]; PV_T=Date.now(); return PV_CACHE}
 /* próximo aviso devido de um pedido (um por vez; marcar um marca os anteriores como "junto") */
 function pvProximo(r){if(String(r.te||'').slice(0,10)<PV_INICIO) return null; const av=(r.pv&&r.pv.avisos)||{}, h=hojeISO(), fat=pvFat(r), base=fat||(r.lead?pvAdd(r.te,+r.lead):null), pv=r.pv||{};
@@ -5498,9 +5508,10 @@ async function pvMail(r,et,tok){const ct=pvContato(r); if(!ct.email) throw new E
 function pvErroBanco(e){return /posvenda/.test(String(e&&e.message||e))?'O pós-venda ainda não foi ativado no banco (falta rodar fontes/posvenda/1_criar_posvenda.sql).':String(e&&e.message||e)}
 /* cartão no Início */
 async function pvAviso(){const el=$('#pvHome'); if(!el) return; let R=[]; try{R=await pvCarregar()}catch(e){el.innerHTML=''; return} if(!pvVeTudo()) R=R.filter(pvMeu);
+  let nrc=0; try{let X=await pvRecompra(); if(!pvVeTudo()) X=X.filter(r=>norm(String(r.vend||'').split(/\s+/)[0])===norm(String(meuNome()||'').split(/\s+/)[0])); nrc=X.filter(pvRcDevido).length}catch(e){}
   const n=R.filter(pvProximo).length, prob=R.filter(r=>r.pv&&r.pv.resposta&&r.pv.resposta!=='ok'&&!r.pv.resolvido_em).length;
-  if(!el.isConnected) return; if(!n&&!prob){el.innerHTML=''; return}
-  el.innerHTML=`<button class="card" data-pvgo style="display:block;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer;border-left:5px solid ${prob?'var(--bad)':'#16a34a'}">📦 <b>Pós-venda:</b> ${n?`${n} aviso${n>1?'s':''} de pedido para mandar aos clientes`:''}${n&&prob?' · ':''}${prob?`<b class="bad">${prob} problema${prob>1?'s':''} na entrega</b>`:''} <span class="hint">› abrir</span></button>`;
+  if(!el.isConnected) return; if(!n&&!prob&&!nrc){el.innerHTML=''; return}
+  el.innerHTML=`<button class="card" data-pvgo style="display:block;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer;border-left:5px solid ${prob?'var(--bad)':'#16a34a'}">📦 <b>Pós-venda:</b> ${n?`${n} aviso${n>1?'s':''} de pedido para mandar aos clientes`:''}${n&&prob?' · ':''}${prob?`<b class="bad">${prob} problema${prob>1?'s':''} na entrega</b>`:''}${(n||prob)&&nrc?' · ':''}${nrc?`🔁 ${nrc} cliente${nrc>1?'s':''} na hora de repor`:''} <span class="hint">› abrir</span></button>`;
   el.onclick=e=>{if(e.target.closest('[data-pvgo]')){e.stopPropagation(); go('posv')}}}
 /* tela Mais › Pós-venda */
 async function posvendaView(){const m=$('#main'); const aba=(ctx&&ctx.aba)||L('pvAba')||'fila'; let so=L('pvSo'); if(so==null) so=!pvVeTudo();
@@ -5511,6 +5522,17 @@ async function posvendaView(){const m=$('#main'); const aba=(ctx&&ctx.aba)||L('p
   const desde=V.filter(r=>String(r.te).slice(0,10)>=PV_INICIO), avisados=desde.filter(r=>r.pv&&Object.keys(r.pv.avisos||{}).length).length, notas=V.filter(r=>r.pv&&r.pv.nps!=null).map(r=>r.pv.nps), media=notas.length?(notas.reduce((s,x)=>s+x,0)/notas.length):null;
   const comEmail=F.filter(x=>pvContato(x.r).email).length;
   const tab=(k,t)=>`<button class="chip${aba===k?' on':''}" data-pvab="${k}">${t}</button>`;
+  let RC=[], CAS=[], erroExtra='';
+  try{RC=await pvRecompra(); if(so) RC=RC.filter(r=>norm(String(r.vend||'').split(/\s+/)[0])===norm(String(meuNome()||'').split(/\s+/)[0]))}catch(e){erroExtra=/posvenda_recompra/.test(e.message)?'Recompra e CAs: falta rodar fontes/posvenda/3_recompra_cas.sql.':''}
+  const RCd=RC.filter(pvRcDevido);
+  if(aba==='cas'){try{CAS=await pvCasVencendo(); if(so) CAS=CAS.map(c=>({...c,clientes:(c.clientes||[]).filter(k=>norm(String(k.vend||'').split(/\s+/)[0])===norm(String(meuNome()||'').split(/\s+/)[0]))})).filter(c=>c.clientes.length)}catch(e){erroExtra=/posvenda_cas/.test(e.message)?'Recompra e CAs: falta rodar fontes/posvenda/3_recompra_cas.sql.':'Não consegui ler a validade dos CAs: '+e.message}}
+  const rcLinha=r=>{const ct=pvContato(r); return `<div class="card grid" style="gap:6px" data-pvrc="${esc(r.cnpj+'|'+r.rep)}"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><span><b>${esc((r.cli&&r.cli.fantasia)||r.cliente||'')}</b> · ${esc(r.rep)}</span><b>🔁 ${r.previsto<hojeISO()?'passou da hora ('+pvDt(r.previsto)+')':'repor por volta de '+pvDt(r.previsto)}</b></div>
+    <div class="hint">Compra a cada ~${r.ciclo} dias (${r.compras} compras em 2 anos) · última ${pvDt(r.ultima)}${r.ult_valor?' · '+brl(r.ult_valor):''}${r.ult_itens?' · '+r.ult_itens+' itens':''}${r.vend?' · '+esc(r.vend):''}</div>
+    <div class="hint">${ct.nome||ct.tel?`👤 ${esc(ct.nome||'Contato')}${ct.tel?' · 📱 '+esc(ct.tel):''}`:'<b class="bad">Sem contato cadastrado</b>'}</div>
+    ${r.aviso?`<div class="hint">✓ ${r.aviso.canal==='pulado'?'pulado':'avisado'} por ${esc(r.aviso.por||'')} em ${pvDt(r.aviso.em)}</div>`:`<div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm" data-rca="wa">📲 WhatsApp</button><button class="btn sm ghost" data-rca="feito">✓ Já falei</button><button class="btn sm ghost" data-rca="pular">⏭ Agora não</button><button class="chip" data-rca="ult">Último pedido</button></div>`}</div>`};
+  const caLinha=c=>`<div class="card grid" style="gap:6px;border-left:5px solid ${c.venc?'var(--bad)':'var(--gold,#f2b632)'}"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><span>${repIcon(c.rep,18)} <b>CA ${esc(c.ca)}</b> · ${esc(repName(c.rep))} ${esc(c.cod||'')}</span><b class="${c.venc?'bad':''}">${c.venc?'vencido em ':'vence em '}${pvDt(c.validade)}/${c.validade.slice(0,4)}</b></div><div class="hint">${esc(c.descricao||'')}</div>
+    <div class="hint">Confira com a fábrica se o CA foi renovado (às vezes o número muda) antes de avisar.</div>
+    ${(c.clientes||[]).map(k=>`<div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap;border-top:1px solid var(--line,#e5e7eb);padding-top:6px" data-pvca="${esc(c.ca+'|'+k.cnpj)}"><span>${esc(k.cliente||k.cnpj)} <span class="hint">· comprou ${pvDt(k.ultima)}${k.vend?' · '+esc(k.vend):''}</span></span>${pvCaFeito(c.ca,k.cnpj)?'<span class="hint">✓ avisado</span>':'<span class="row" style="gap:6px"><button class="btn sm" data-caa="wa">📲 Avisar</button><button class="chip" data-caa="feito">✓</button></span>'}</div>`).join('')}</div>`;
   const linha=({r,et})=>{const ct=pvContato(r), fat=pvFat(r); return `<div class="card grid" style="gap:6px" data-pvr="${esc(r.id)}"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><span>${repIcon(r.rep,18)} <b>${esc((r.cli&&r.cli.fantasia)||r.cliente||'')}</b> · ${esc(repName(r.rep))} nº ${esc(pvNum(r.num))}</span>${et?`<b>${PV_ET[et]}</b>`:''}</div>
     <div class="hint">Transmitido ${pvDt(r.te)}${r.num_fabrica?' · nº fábrica '+esc(r.num_fabrica):''}${fat?' · faturado '+pvDt(fat)+(r.nf&&r.nf.numero?' NF '+esc(r.nf.numero):'')+(r.nf&&r.nf.fila?' (NF achada pelo cliente, conferir)':''):pvPrev(r)?' · previsão '+pvDt(pvPrev(r)):''} · ${esc(pvVend(r))}</div>
     <div class="hint">${ct.nome||ct.tel||ct.email?`👤 ${esc(ct.nome||'Contato')}${ct.tel?' · 📱 '+esc(ct.tel):''}${ct.email?' · ✉️ '+esc(ct.email):''}`:'<b class="bad">Sem contato cadastrado</b> (cadastre em Clientes › Contatos)'}</div>
@@ -5519,12 +5541,14 @@ async function posvendaView(){const m=$('#main'); const aba=(ctx&&ctx.aba)||L('p
     ${(p.detalhe&&p.detalhe.texto)||p.nps_txt?`<div>“${esc((p.detalhe&&p.detalhe.texto)||p.nps_txt)}”</div>`:''}<div class="hint">${p.respondido_em?new Date(p.respondido_em).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):''}${p.comprador?' · '+esc(p.comprador):''} · ${esc(pvVend(r))}${p.resolvido_em&&prob?' · ✓ resolvido por '+esc(p.resolvido_por||''):''}</div>
     <div class="row" style="gap:6px">${prob&&!p.resolvido_em?'<button class="btn sm" data-pva="resolver">✓ Resolvido</button>':''}<button class="chip" data-pva="pedido">Abrir pedido</button></div></div>`};
   const corpo=aba==='fila'?(F.length?`${comEmail>1?`<button class="btn ghost" data-pvlote style="width:100%;justify-content:center">✉️ Enviar por e-mail os ${comEmail} que têm e-mail (sai da sua caixa)</button>`:''}${F.map(linha).join('')}`:'<div class="card"><span class="hint">Nenhum aviso para mandar agora. 🎉</span></div>')
+    :aba==='rc'?(RC.length?RC.map(rcLinha).join(''):'<div class="card"><span class="hint">Nenhum cliente perto da data de repor nos próximos 7 dias.</span></div>')
+    :aba==='cas'?(CAS.length?CAS.map(caLinha).join(''):'<div class="card"><span class="hint">Nenhum CA dos itens que seus clientes compram vence nos próximos 90 dias.</span></div>')
     :aba==='resp'?(RS.length?RS.map(resp).join(''):'<div class="card"><span class="hint">Nenhuma resposta ainda. As respostas dos clientes aparecem aqui.</span></div>')
     :(V.length?V.map(r=>linha({r,et:null})).join(''):'<div class="card"><span class="hint">Nenhum pedido transmitido nos últimos 60 dias.</span></div>');
   m.innerHTML=`<div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px"><div class="sec" style="margin:0">📦 Pós-venda</div>${pvVeTudo()?`<div class="row" style="gap:6px"><button class="chip${so?' on':''}" data-pvso="1">Só os meus</button><button class="chip${!so?' on':''}" data-pvso="0">Todos</button></div>`:''}</div>
    <div class="hint" style="margin:6px 0 10px">O e-mail sai da sua caixa; o WhatsApp abre no seu número com a mensagem pronta. Cada aviso leva o link de acompanhamento do pedido, onde o cliente responde se chegou tudo certo.</div>
    <div class="ftopo"><div><small>Pedidos avisados desde ${pvDt(PV_INICIO)}</small><b>${desde.length?Math.round(avisados*100/desde.length)+'%':'—'}</b></div><div><small>Problemas em aberto</small><b${probA?' class="bad"':''}>${probA}</b></div><div><small>Nota média (0–10)</small><b>${media==null?'—':media.toLocaleString('pt-BR',{maximumFractionDigits:1})}</b></div></div>
-   <div class="row" style="gap:6px;margin:10px 0;flex-wrap:wrap">${tab('fila',`Para enviar (${F.length})`)}${tab('resp',`Respostas (${RS.length})${probA?' 🚨':''}`)}${tab('todos',`Todos os pedidos (${V.length})`)}</div><div class="grid" id="pvL">${corpo}</div>`;
+   <div class="row" style="gap:6px;margin:10px 0;flex-wrap:wrap">${tab('fila',`Para enviar (${F.length})`)}${tab('resp',`Respostas (${RS.length})${probA?' 🚨':''}`)}${tab('rc',`🔁 Recompra (${RCd.length})`)}${tab('cas','🛡️ CAs vencendo')}${tab('todos',`Todos os pedidos (${V.length})`)}</div>${erroExtra?`<div class="card"><b class="bad">${esc(erroExtra)}</b></div>`:''}<div class="grid" id="pvL">${corpo}</div>`;
   const acha=id=>R.find(x=>x.id===id);
   m.onclick=async e=>{const t=e.target;
     const ab=t.closest('[data-pvab]'); if(ab){LS('pvAba',ab.dataset.pvab); ctx={...ctx,aba:ab.dataset.pvab}; return posvendaView()}
@@ -5532,6 +5556,21 @@ async function posvendaView(){const m=$('#main'); const aba=(ctx&&ctx.aba)||L('p
     if(t.closest('[data-pvlote]')){const b=t.closest('[data-pvlote]'); const Lx=F.filter(x=>pvContato(x.r).email); if(!confirm(`Enviar ${Lx.length} e-mails de pós-venda da sua caixa agora?`)) return; b.disabled=true; let ok=0, er=0;
       for(const x of Lx){b.textContent=`Enviando ${ok+er+1} de ${Lx.length}…`; try{const v=await pvGarantir(x.r); await pvMail(x.r,x.et,v.token); await pvMarcar(x.r,x.et,'mail'); ok++}catch(err){er++; if(/caixa|digitação|não existe/i.test(err.message)){toast(err.message); break}}}
       toast(`✓ ${ok} e-mail${ok!==1?'s':''} enviado${ok!==1?'s':''}${er?` · ${er} com erro`:''}`); PV_CACHE=null; return posvendaView()}
+    const ra=t.closest('[data-rca]'); if(ra){const key=ra.closest('[data-pvrc]').dataset.pvrc; const r=RC.find(x=>x.cnpj+'|'+x.rep===key); if(!r) return; const k=ra.dataset.rca;
+      if(k==='ult'){if(String(r.ult_id).startsWith('sis-')) return detOrc(r.ult_id.slice(4)); return detalhe(r.ult_id)}
+      const ct=pvContato(r), n=(ct.nome.split(/\s+/)[0])||'', vend=r.vend?r.vend.charAt(0)+r.vend.slice(1).toLowerCase():meuNome();
+      const tx=`Olá${n?', '+n:''}! Pelo ritmo de vocês, está chegando a hora de repor ${r.rep} (o último pedido foi em ${pvDt(r.ultima)}). Quer que eu já monte igual ao último ou com algum ajuste? É só me responder aqui.\n\n${vend} · Grupo Chamae`;
+      let w=null; if(k==='wa') w=window.open('','_blank');
+      try{if(k==='wa'){let tel=ct.tel; if(tel&&tel.length<=11) tel='55'+tel; const u=`https://wa.me/${tel}?text=${encodeURIComponent(tx)}`; if(w) w.location.href=u; else location.href=u; await pvRegistrar(r.cnpj,r.rep,'🔁 Recompra: '+tx)}
+        await api('recompra_avisos?on_conflict=cnpj,rep,previsto',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({cnpj:r.cnpj,rep:r.rep,previsto:r.previsto,por:meuNome(),canal:k==='wa'?'wa':k==='pular'?'pulado':'manual'})});
+        PV_RC=null; toast(k==='pular'?'Pulado':'✓ Marcado'); return posvendaView()}catch(err){if(w) w.close(); toast(pvErroBanco(err))} return}
+    const ca=t.closest('[data-caa]'); if(ca){const [cnum,cnpj]=ca.closest('[data-pvca]').dataset.pvca.split('|'); const c=CAS.find(x=>String(x.ca)===cnum); const k=(c&&c.clientes||[]).find(x=>x.cnpj===cnpj); if(!c||!k) return;
+      const mk=()=>{const o=L('pvCaAv')||{}; o[cnum+'|'+cnpj]=Date.now(); LS('pvCaAv',o)};
+      if(ca.dataset.caa==='feito'){mk(); return posvendaView()}
+      let ps=[]; try{ps=await api(`cliente_pessoas?select=nome,whatsapp,telefone&cnpj=eq.${encodeURIComponent(cnpj)}&order=principal.desc,nome&limit=1`)||[]}catch(e){}
+      const p0=ps[0]||{}, n=(String(p0.nome||'').split(/\s+/)[0])||''; let tel=String(p0.whatsapp||p0.telefone||'').replace(/\D/g,''); if(tel&&tel.length<=11) tel='55'+tel;
+      const tx=`Olá${n?', '+n:''}! Aviso importante: o CA ${cnum} do item ${c.descricao||c.cod} (${repName(c.rep)}), que vocês compram com a gente, ${c.venc?'consta como vencido no MTE desde':'vence em'} ${pvDt(c.validade)}/${c.validade.slice(0,4)}. Já estou acompanhando com a fábrica para vocês não ficarem descobertos, e te aviso do novo CA ou de um equivalente.\n\n${meuNome()} · Grupo Chamae`;
+      window.open(`https://wa.me/${tel}?text=${encodeURIComponent(tx)}`,'_blank'); mk(); pvRegistrar(cnpj,c.rep,'🛡️ Aviso de CA: '+tx); return posvendaView()}
     const a=t.closest('[data-pva]'); if(!a) return; const card=a.closest('[data-pvr]'); const r=card&&acha(card.dataset.pvr); if(!r) return; const et=pvProximo(r), k=a.dataset.pva;
     if(k==='pedido') return detOrc(r.id);
     let w=null; if(k==='wa'||k==='ver') w=window.open('','_blank');

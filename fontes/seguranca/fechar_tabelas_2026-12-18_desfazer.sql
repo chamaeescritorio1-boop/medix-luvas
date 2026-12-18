@@ -1,0 +1,10 @@
+alter table public.bkp_20261211_ultrasafe_mult disable row level security;
+alter table public.bkp_20261211_ultrasafe_grupo disable row level security;
+alter table public.bkp_20261211_ultrasafe_img disable row level security;
+alter table public.bkp_20261211_marcon_grupo disable row level security;
+alter table public.bkp_20261217_camper_ficha disable row level security;
+alter table public.bkp_20261218_so_carteira_marluvas disable row level security;
+alter table public.bkp_20261208_sol_fin_kit_sergio disable row level security;
+alter table public.fic_mcat disable row level security;
+alter table public.fic_mprod disable row level security;
+alter table public.fic_mfinal_grav disable row level security;

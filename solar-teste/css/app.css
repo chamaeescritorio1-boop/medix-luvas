@@ -709,3 +709,7 @@ body[data-pagina="central"] .rd-nome { font-size: 15px; }
 #nuvem-aviso { pointer-events: none; } /* o "Salvo ✓" (mesmo apagado) não pode segurar o clique nos botões de baixo */
 body.com-barra #nuvem-aviso { bottom: 150px !important; }
 @media (min-width: 900px) { body.com-barra #nuvem-aviso { bottom: 84px !important; } }
+
+/* preço do robô esperando o ok do vendedor */
+.rp { border: 1px solid color-mix(in srgb, var(--sol) 55%, transparent); border-radius: 14px; padding: 12px 14px; margin: 12px 0; background: color-mix(in srgb, var(--sol) 8%, transparent); }
+.rp-l { display: grid; gap: 2px; padding: 8px 0 0; font-size: 14px; }

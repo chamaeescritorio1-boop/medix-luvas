@@ -1,5 +1,12 @@
-286 páginas de produto
+293 páginas de produto
+sem img/sku https://medixbrasil.com.br/produto/centrifuga-de-bancada-td4y-1798487949 https://medixbrasil.s3.us-west-2.amazonaws.com/produtos/centrifuga-de-bancada-td4y-mockup-1798487949.jpg 0
+sem img/sku https://medixbrasil.com.br/produto/indicador-biologico-24h-1798469610 https://medixbrasil.s3.us-west-2.amazonaws.com/produtos/indicador-biologico-24h-mockup-embalagem-primaria-1798469610.jpg 0
+sem img/sku https://medixbrasil.com.br/produto/indicador-biologico-8h-1798468908 https://medixbrasil.s3.us-west-2.amazonaws.com/produtos/indicador-biologico-8h-mockup-embalagem-primaria-1798468908.jpg 0
+sem img/sku https://medixbrasil.com.br/produto/indicador-quimico-tipo-5-1798462227 https://medixbrasil.s3.us-west-2.amazonaws.com/produtos/indicador-quimico-mockup-tipo-5-embalagem-primaria-frente-1798462227.jpg 0
+sem img/sku https://medixbrasil.com.br/produto/indicador-quimico-tipo-6-1798465061 https://medixbrasil.s3.us-west-2.amazonaws.com/produtos/indicador-quimico-mockup-tipo-6-embalagem-primaria-frente-1798465061.jpg 0
 sem img/sku https://medixbrasil.com.br/produto/luva-de-palpacao-1785244623 https://medixbrasil.s3.us-west-2.amazonaws.com/produtos/luva-de-palpacao-mockup-1785244624.jpg 0
+sem img/sku https://medixbrasil.com.br/produto/mini-incubadora-para-indicador-biologico-1798478311 https://medixbrasil.s3.us-west-2.amazonaws.com/produtos/mini-incubadora-mockup-embalagem-1798478323.jpg 0
+sem img/sku https://medixbrasil.com.br/produto/seladora-com-guilhotina-para-papel-grau-cirurgico-1798481293 https://medixbrasil.s3.us-west-2.amazonaws.com/produtos/seladora-com-guilhotina-mockup-produto-e-embalagem-1798481293.jpg 0
 foto pela cor 11587 1737636102-SIlverix%20Azul%20-%202.jpg
 foto pela cor 11588 1737636102-SIlverix%20Azul%20-%202.jpg
 foto pela cor 11589 1737636102-SIlverix%20Azul%20-%202.jpg

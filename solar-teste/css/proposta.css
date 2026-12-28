@@ -482,12 +482,3 @@ html.com-3d-cheio .zap-fixo, html.com-3d-cheio #zap-fixo { display: none !import
 .ar-x { position: absolute; top: 8px; right: 8px; z-index: 2; width: 40px; height: 40px; border-radius: 50%; border: 0; background: #13263a; color: #fff; font-size: 1.1rem; cursor: pointer; }
 .ar-bt { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); min-height: 46px; padding: 10px 20px; border-radius: 999px; border: 0; background: #ff6700; color: #fff; font: 800 1rem var(--f-texto); box-shadow: 0 6px 18px rgba(255,103,0,.35); }
 .ar-txt { margin: 10px 4px 2px; font-size: .92rem; color: #4b5563; }
-
-/* kit à vista ao fornecedor + a nossa parte sem juros no cartão (28/12/2026) */
-.pd-misto { background: var(--cartao); border: 1px solid var(--borda); border-radius: 16px; padding: 14px 16px; margin-top: 10px; display: grid; gap: 12px; }
-.pd-misto-t { font-weight: 700; color: var(--tinta); }
-.pd-misto > div { display: flex; gap: 12px; align-items: flex-start; }
-.pd-misto i { flex: 0 0 28px; height: 28px; border-radius: 50%; background: var(--bom-fundo); color: var(--bom); font: 800 .95rem/28px var(--f-num); text-align: center; }
-.pd-misto p { margin: 0; }
-.pd-misto p b { display: block; font: 800 1.15rem/1.25 var(--f-num); color: var(--tinta); }
-.pd-misto p small { color: var(--tinta-2); }
